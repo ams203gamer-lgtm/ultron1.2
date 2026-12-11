@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#050507">
+<title>ULTRON // Neural Interface</title>
+<link rel="manifest" href="/static/manifest.webmanifest"><link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="scanlines"></div><div class="ambient"></div>
+<header class="topbar">
+  <div class="brand"><div class="brand-mark">U</div><div><strong>ULTRON</strong><small>PERSONAL AI SYSTEM</small></div></div>
+  <div class="top-right"><div class="system-state"><i id="stateDot"></i><span id="statusText">SYSTEM STANDBY</span></div><button class="icon-btn" id="settingsBtn" title="Connection settings" aria-label="Connection settings">⚙</button></div>
+</header>
+<main class="stage">
+  <section class="hero">
+    <div class="hero-copy"><span class="eyebrow"><i></i> NEURAL CORE // ONLINE</span><h1>YOUR PERSONAL<br><em>AI ASSISTANT</em></h1><p>One intelligence. Every capability.</p></div>
+    <button class="helmet-wrap wake-orb" id="wakeOrb" type="button" aria-label="Activate ULTRON wake-word listening">
+      <div class="hud hud-left">SYS.ONLINE<br>NEURAL LINK: STABLE<br>THREAT LEVEL: ZERO<br>CORE TEMP: NOMINAL</div>
+      <svg class="helmet" viewBox="0 0 420 460" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="metal" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff"/><stop offset=".18" stop-color="#5d6069"/><stop offset=".34" stop-color="#f1f1f4"/><stop offset=".52" stop-color="#252832"/><stop offset=".72" stop-color="#aeb0b8"/><stop offset="1" stop-color="#171922"/></linearGradient>
+          <linearGradient id="redmetal" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffb2b8"/><stop offset=".25" stop-color="#e51d3d"/><stop offset=".7" stop-color="#570719"/><stop offset="1" stop-color="#16060b"/></linearGradient>
+          <filter id="glow"><feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+        </defs>
+        <path d="M210 18 326 75 380 173 356 327 286 414 210 444 134 414 64 327 40 173 94 75Z" fill="#090b11" stroke="#7e152a" stroke-width="3"/>
+        <path d="M210 28 303 81 350 174 330 302 274 385 210 422 146 385 90 302 70 174 117 81Z" fill="url(#metal)" stroke="#f04a60" stroke-width="2"/>
+        <path d="M210 30 238 90 229 181 250 270 210 400 170 270 191 181 182 90Z" fill="url(#redmetal)" stroke="#ff5269" stroke-width="2"/>
+        <path d="M88 168 171 130 190 190 147 220 88 209Z" fill="#151923" stroke="#aab0bb" stroke-width="5"/><path d="M332 168 249 130 230 190 273 220 332 209Z" fill="#151923" stroke="#aab0bb" stroke-width="5"/>
+        <path d="M101 185 171 157 151 194 107 205Z" fill="#ff344f" filter="url(#glow)"/><path d="M319 185 249 157 269 194 313 205Z" fill="#ff344f" filter="url(#glow)"/>
+        <path d="M150 226 191 211 181 300 151 342 119 293Z" fill="#20242d" stroke="#8d929c" stroke-width="4"/><path d="M270 226 229 211 239 300 269 342 301 293Z" fill="#20242d" stroke="#8d929c" stroke-width="4"/>
+        <path d="M180 306 210 278 240 306 230 372 210 395 190 372Z" fill="#11151d" stroke="#c4c7cf" stroke-width="4"/>
+        <path d="M194 332 210 319 226 332 218 357 202 357Z" fill="url(#redmetal)" stroke="#ff5269" stroke-width="2"/>
+        <path d="M116 83 162 55 183 100 140 134Z M304 83 258 55 237 100 280 134Z" fill="#30343e" stroke="#e1e3e8" stroke-width="3"/>
+        <path d="M70 174 42 235 84 318 112 344 95 264Z M350 174 378 235 336 318 308 344 325 264Z" fill="#181c25" stroke="#a6aab4" stroke-width="4"/>
+        <path d="M210 28V422" stroke="#ff405a" stroke-width="3" opacity=".9" filter="url(#glow)"/>
+        <path d="M95 370 145 410 210 438 275 410 325 370" fill="none" stroke="#ff3d58" stroke-width="2" opacity=".8"/>
+      </svg>
+      <div class="hud hud-right">ULTRON / 02<br>COGNITIVE ENGINE<br>VOICE: READY<br>AWAITING INPUT</div>
+      <div class="orbit orbit-a"></div><div class="orbit orbit-b"></div>
+    </button>
+    <div class="hero-caption"><span class="redline"></span><strong id="wakeTitle">ULTRON IS STANDBY</strong><small id="wakeHint">Click the orb, then say “ULTRON WAKE UP”.</small></div>
+  </section>
+  <section class="console">
+    <div class="conversation" id="chatlog" aria-live="polite" hidden><div class="welcome-card"><div class="avatar">U</div><div><div class="msg-meta">ULTRON <span>•</span> JUST NOW</div><div class="msg-text">ULTRON online. Awaiting your instructions, Sir.</div></div></div></div>
+    <div class="quick-actions" id="quickActions" aria-label="Quick actions" hidden>
+      <button class="quick" data-command="/search "><span>⌕</span> Search</button><button class="quick" data-command="/open notepad.exe"><span>▣</span> Open app</button><button class="quick" data-command="/files"><span>▤</span> Files</button><button class="quick" data-command="/short "><span>▶</span> Create Short</button><button class="quick" id="cameraQuick"><span>◎</span> Vision</button>
+    </div>
+    <div class="composer-wrap" id="composerWrap" hidden><div class="composer" id="composer"><button class="attach-btn" id="attachBtn" title="Attach image">＋</button><input id="message" autocomplete="off" placeholder="Talk to ULTRON… ask anything or give a command"><button class="voice-btn" id="listen" title="Speak">♩</button><button class="send-btn" id="send" aria-label="Send message">↑</button></div><div class="composer-foot"><span>ENTER TO SEND <i>•</i> SHIFT + ENTER FOR NEW LINE</span><span class="secure-label">LOCAL SECURE LINK</span></div></div>
+    <input type="file" id="imageFile" accept="image/*" hidden>
+    <div class="settings" id="settingsPanel" hidden><div class="settings-head"><b>SECURE CONNECTION</b><button id="closeSettings" class="close-btn">×</button></div><p>Enter your local ULTRON access token. It stays in this browser.</p><div class="settings-row"><input id="token" type="password" placeholder="ULTRON access token" autocomplete="off"><button id="saveToken">CONNECT</button></div><div id="connectionHint" class="settings-hint">Token is stored locally in this browser.</div></div>
+  </section>
+  <footer><span>ULTRON AI <b>•</b> HUMAN CONTROL ENABLED</span><span>NEURAL INTERFACE <i class="footer-dot"></i></span></footer>
+</main>
+<script src="/static/app.js"></script>
+</body></html>

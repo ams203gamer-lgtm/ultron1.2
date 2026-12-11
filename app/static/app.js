@@ -1,0 +1,84 @@
+const $ = id => document.getElementById(id);
+const token = () => localStorage.getItem("ultron_token") || "";
+function headers(json=true){const h={"X-ULTRON-TOKEN":token()};if(json)h["Content-Type"]="application/json";return h}
+async function api(path,opts={}){const res=await fetch(path,{...opts,headers:{...headers(!(opts.body instanceof FormData)),...(opts.headers||{})}});const data=await res.json().catch(()=>({detail:res.statusText}));if(!res.ok)throw new Error(data.detail||"Request failed");return data}
+function addMessage(text,who="bot",html=false){const row=document.createElement("div");row.className="msg-row "+(who==="user"?"user":"bot");const avatar=document.createElement("div");avatar.className="avatar "+(who==="user"?"user-avatar":"");avatar.textContent=who==="user"?"Y":"U";const content=document.createElement("div");content.className="msg-content";const meta=document.createElement("div");meta.className="msg-meta";meta.textContent=(who==="user"?"YOU":"ULTRON")+"  •  NOW";const body=document.createElement("div");body.className="msg-text";if(html)body.innerHTML=text;else body.textContent=text;content.append(meta,body);row.append(avatar,content);$("chatlog").append(row);$("chatlog").scrollTop=$("chatlog").scrollHeight;return body}
+function setStatus(text,online=false){$("statusText").textContent=text;$("stateDot").style.background=online?"#62e6ae":"#ff3a51";$("stateDot").style.boxShadow=online?"0 0 12px #62e6ae":"0 0 12px #ff3048"}
+async function connect(){localStorage.setItem("ultron_token",$("token").value.trim());try{await api("/api/status");setStatus("SECURE LINK ESTABLISHED",true);$("connectionHint").textContent="Connection established. Token saved in this browser."}catch(e){setStatus("LINK ERROR");$("connectionHint").textContent=e.message}}
+$("saveToken").onclick=connect;$("settingsBtn").onclick=()=>{$("settingsPanel").hidden=!$("settingsPanel").hidden};$("closeSettings").onclick=()=>$("settingsPanel").hidden=true;if(token())$("token").value=token();
+async function speak(text){try{const r=await fetch("/api/speak",{method:"POST",headers:headers(),body:JSON.stringify({message:text})});if(r.ok){const u=URL.createObjectURL(await r.blob());const a=new Audio(u);a.onended=()=>URL.revokeObjectURL(u);await a.play()}}catch(_) {}}
+function showResults(results){if(!results.length)return "No results found.";return results.map(r=>`<div class="result-item"><a href="${escapeAttr(r.url)}" target="_blank" rel="noopener">${escapeHtml(r.title||"Untitled result")}</a><p>${escapeHtml(r.snippet||"")}</p></div>`).join("")}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}function escapeAttr(s){return escapeHtml(s).replace(/`/g,"&#96;")}
+async function runSearch(q){const d=await api("/api/research",{method:"POST",body:JSON.stringify({query:q})});addMessage(showResults(d.results),"bot",true)}
+async function runCommand(raw){const first=raw.trim();const space=first.indexOf(" ");const cmd=(space<0?first:first.slice(0,space)).toLowerCase();const arg=space<0?"":first.slice(space+1).trim();
+ if(cmd==="/search"){if(!arg)throw Error("Usage: /search your search terms");addMessage("Searching the web for: "+arg,"user");await runSearch(arg);return true}
+ if(cmd==="/open"){if(!arg)throw Error("Usage: /open notepad.exe");addMessage("Open app: "+arg,"user");const d=await api("/api/action/open-app",{method:"POST",body:JSON.stringify({app:arg})});addMessage(d.message||"App launch request completed.");return true}
+ if(cmd==="/files"){const d=await api("/api/files");addMessage("Workspace files:\n"+JSON.stringify(d.items,null,2));return true}
+ if(cmd==="/short"){const parts=arg.split("|").map(x=>x.trim());if(!parts[0]||!parts[1])throw Error("Usage: /short videos/source.mp4 | exports/short.mp4 | optional-captions.srt");const d=await api("/api/video/short",{method:"POST",body:JSON.stringify({input:parts[0],output:parts[1],captions:parts[2]||null})});addMessage("Video render result:\n"+JSON.stringify(d,null,2));return true}
+ return false}
+async function analyzeImage(file){if(!file)throw Error("Choose an image first.");const form=new FormData();form.append("file",file);const d=await api("/api/vision",{method:"POST",body:form});addMessage("Image analysis:\n"+d.analysis);}
+async function send(){const input=$("message");const msg=input.value.trim();if(!msg)return;input.value="";try{if(await runCommand(msg))return}catch(e){addMessage("Action error: "+e.message);return}addMessage(msg,"user");const typing=addMessage("PROCESSING…");typing.classList.add("typing");try{const d=await api("/api/chat",{method:"POST",body:JSON.stringify({message:msg})});typing.textContent=d.reply;typing.classList.remove("typing");speak(d.reply)}catch(e){typing.textContent="Error: "+e.message;typing.classList.remove("typing")}}
+$("send").onclick=send;$("message").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send()} });
+document.querySelectorAll(".quick[data-command]").forEach(b=>b.onclick=()=>{$("message").value=b.dataset.command;$ ("message").focus()});
+$("attachBtn").onclick=()=>$ ("imageFile").click();$("cameraQuick").onclick=async()=>{try{const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"},audio:false});const v=document.createElement("video");v.autoplay=true;v.playsInline=true;v.srcObject=stream;await v.play();const body=addMessage("Camera active. Capturing an image…");await new Promise(r=>setTimeout(r,900));const c=document.createElement("canvas");c.width=v.videoWidth;c.height=v.videoHeight;c.getContext("2d").drawImage(v,0,0);stream.getTracks().forEach(t=>t.stop());const blob=await new Promise(r=>c.toBlob(r,"image/jpeg",.88));body.textContent="Analyzing camera image…";const f=new File([blob],"ultron-camera.jpg",{type:"image/jpeg"});const form=new FormData();form.append("file",f);const d=await api("/api/vision",{method:"POST",body:form});body.textContent=d.analysis}catch(e){addMessage("Camera/vision error: "+e.message)}};
+$("imageFile").onchange=async e=>{const f=e.target.files[0];if(!f)return;addMessage("Analyze attached image: "+f.name,"user");try{await analyzeImage(f)}catch(err){addMessage("Vision error: "+err.message)}e.target.value=""};
+let awake=false, manualConsoleOpen=false, wakeRecognition=null, wakeActive=false, commandRecognition=null, restartWakeTimer=null;
+function showManualConsole(){manualConsoleOpen=true;$ ("composerWrap").hidden=false;$ ("quickActions").hidden=false;$ ("chatlog").hidden=false;$ ("message").focus();}
+function hideManualConsole(){manualConsoleOpen=false;$ ("composerWrap").hidden=true;$ ("quickActions").hidden=true;$ ("chatlog").hidden=true;}
+function setStandby(){
+  awake=false;
+  if(commandRecognition){try{commandRecognition.stop()}catch(_){}}
+  commandRecognition=null;
+  hideManualConsole();
+  $("wakeTitle").textContent="ULTRON IS STANDBY";
+  $("wakeHint").textContent="Wake-word monitoring: say “ULTRON WAKE UP”, or click the orb to type.";
+  $("wakeOrb").classList.remove("is-awake");
+  setStatus("LISTENING FOR WAKE WORD");
+  beginWakeListening();
+}
+function activateUltron(){
+  if(awake)return;
+  awake=true;
+  if(wakeRecognition){try{wakeRecognition.stop()}catch(_){}}
+  wakeActive=false;
+  $("wakeOrb").classList.remove("is-listening");
+  $("wakeOrb").classList.add("is-awake");
+  $("wakeTitle").textContent="ULTRON IS AWAKE";
+  $("wakeHint").textContent=manualConsoleOpen?"Voice command mode active. Type or speak your request.":"Wake phrase detected. Listening for your command.";
+  setStatus("ULTRON AWAKE",true);
+  speak("I am awake. How may I assist you?");
+  startVoiceCommand();
+}
+function startVoiceCommand(){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){$("wakeHint").textContent="Wake word detected. Click the orb to type your command.";return}
+  if(commandRecognition)return;
+  const r=new SR();commandRecognition=r;r.lang="en-IN";r.continuous=false;r.interimResults=false;
+  r.onresult=e=>{const phrase=e.results[0][0].transcript.trim();if(!phrase)return;if(/ultron[\s,.-]*(go to sleep|sleep|stand by|standby)/i.test(phrase)){speak("Entering standby.");setStandby();return;}$("wakeHint").textContent="Processing your voice command…";$ ("message").value=phrase;send().finally(()=>{if(awake){$("wakeHint").textContent="ULTRON is awake. Say another command, or say ULTRON go to sleep.";commandRecognition=null;startVoiceCommand();}})};
+  r.onerror=()=>{commandRecognition=null;if(awake)$("wakeHint").textContent="Voice command not captured. Click the orb to type."};
+  r.onend=()=>{if(commandRecognition===r)commandRecognition=null};
+  try{r.start()}catch(_){commandRecognition=null}
+}
+function beginWakeListening(){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){$("wakeHint").textContent="This browser does not support wake-word listening. Click the orb to type.";setStatus("VOICE WAKE UNAVAILABLE");return}
+  if(awake||wakeActive)return;
+  wakeActive=true;wakeRecognition=new SR();wakeRecognition.lang="en-IN";wakeRecognition.continuous=true;wakeRecognition.interimResults=true;
+  $("wakeOrb").classList.add("is-listening");
+  $("wakeTitle").textContent="ULTRON IS STANDBY";
+  $("wakeHint").textContent="Listening only for “ULTRON WAKE UP”. Click the orb to reveal typing.";
+  setStatus("LISTENING FOR WAKE WORD");
+  wakeRecognition.onresult=e=>{let heard="";for(let i=e.resultIndex;i<e.results.length;i++)if(e.results[i].isFinal)heard+=e.results[i][0].transcript+" ";if(/ultron[\s,.-]*(wake up|wake|awake)/i.test(heard))activateUltron()};
+  wakeRecognition.onerror=e=>{wakeActive=false;$("wakeOrb").classList.remove("is-listening");if(e.error==="not-allowed"||e.error==="service-not-allowed"){$("wakeHint").textContent="Microphone permission is needed for wake-word detection. Allow it in Edge site settings.";setStatus("MICROPHONE PERMISSION NEEDED")}else if(!awake){$("wakeHint").textContent="Wake-word listener paused by the browser. Click the orb to retry or type.";setStatus("WAKE LISTENER PAUSED")}};
+  wakeRecognition.onend=()=>{wakeActive=false;$("wakeOrb").classList.remove("is-listening");if(!awake){clearTimeout(restartWakeTimer);restartWakeTimer=setTimeout(beginWakeListening,900)}};
+  try{wakeRecognition.start()}catch(_){wakeActive=false;$("wakeOrb").classList.remove("is-listening")}
+}
+$("wakeOrb").addEventListener("click",()=>{
+  if(!manualConsoleOpen){showManualConsole();$("wakeHint").textContent=awake?"ULTRON awake. Type a command below.":"Typing console open. Wake-word monitoring remains active.";}
+  else{$("composerWrap").hidden=true;$("quickActions").hidden=true;$("chatlog").hidden=true;manualConsoleOpen=false;$("wakeHint").textContent=awake?"ULTRON is awake and listening for voice commands.":"Listening only for “ULTRON WAKE UP”. Click the orb to type.";}
+});
+$("listen").onclick=()=>{startVoiceCommand()};
+// Typed or spoken sleep command returns ULTRON to wake-word-only standby.
+const originalSend=send;
+send=async function(){const value=$("message").value.trim();if(/^ultron[\s,.-]*(go to sleep|sleep|stand by|standby)[.! ]*$/i.test(value)){ $("message").value="";addMessage(value,"user");addMessage("Entering standby. I will only listen for the wake phrase.");speak("Entering standby.");setStandby();return;}return originalSend()};
+(async()=>{if(token()){try{await api("/api/status");setStatus("LISTENING FOR WAKE WORD")}catch(e){setStatus("TOKEN REQUIRED")}}else{setStatus("TOKEN REQUIRED");$("settingsPanel").hidden=false}beginWakeListening()})();

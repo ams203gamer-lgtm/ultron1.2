@@ -1,170 +1,251 @@
-# ULTRON AI — Windows + Android Starter
+# ULTRON AI 🤖
+### Your Personal AI Assistant | Local Development Build
 
-A local-first starter project for a personal AI assistant with a red holographic dashboard,
-voice input/output, conversation memory, selected Windows actions, web research, image
-analysis, video processing, and a YouTube upload foundation.
+**ULTRON AI** is a personal AI assistant project designed to bring intelligent conversation, voice interaction, computer automation, web research, memory, and multimedia capabilities together in one unified interface.
 
-## What is included
+Built with Python, FastAPI, and modern web technologies, ULTRON aims to provide a powerful, expandable AI assistant for Windows.
 
-- FastAPI backend and responsive browser dashboard (works on Windows and Android browsers).
-- OpenAI-powered chat and image analysis (requires your API key).
-- SQLite conversation memory.
-- Browser speech recognition + Edge TTS voice output.
-- Allowlisted Windows app launching and workspace file/folder management.
-- DuckDuckGo web research.
-- FFmpeg-based vertical Shorts rendering preset.
-- YouTube OAuth and private-by-default upload helper.
-- API token protection for local-network access.
+> "I am ULTRON. Your personal AI assistant."
 
-## 1. Requirements
+---
 
-- Windows 10/11
-- Python 3.11 or 3.12
-- FFmpeg installed and available on PATH
-- Optional: OpenAI API key
-- Optional: YouTube Data API v3 OAuth Desktop credentials
+## 🚀 Features
 
-Install FFmpeg, then verify in PowerShell:
+### 🧠 AI Intelligence
+- AI-powered conversations using Groq API.
+- Configurable language model.
+- Context-aware assistant responses.
+- Expandable architecture for future AI capabilities.
 
-```powershell
-ffmpeg -version
-python --version
+### 🎙️ Voice Interaction
+- Voice input and text-based communication.
+- Text-to-speech using Edge TTS.
+- Configurable assistant voice.
+
+### 💻 PC Automation
+- Windows application launching.
+- Workspace file access.
+- Configurable application allowlist.
+- Computer automation capabilities.
+
+### 🌐 Internet Research
+- Online information research.
+- Web search integration.
+- AI-assisted research responses.
+
+### 🧠 Memory System
+- Local conversation memory.
+- SQLite database storage.
+- Persistent memory architecture.
+
+### 🎬 Video Creation
+- Video processing module.
+- Vertical 9:16 Shorts workflow.
+- YouTube-related video functionality.
+
+### ▶️ YouTube Integration
+- YouTube API integration.
+- Authentication support.
+- Foundation for YouTube channel automation.
+
+### 🔴 Holographic Interface
+- Custom ULTRON-inspired interface.
+- Unified assistant dashboard.
+- Modern HTML, CSS, and JavaScript frontend.
+
+---
+
+## 🛠️ Technology Stack
+
+| Technology | Purpose |
+|---|---|
+| Python | Core application |
+| FastAPI | Backend framework |
+| Groq API | AI intelligence |
+| SQLite | Local memory storage |
+| HTML | Interface structure |
+| CSS | Interface styling |
+| JavaScript | Frontend interactions |
+| Edge TTS | Voice generation |
+| YouTube API | YouTube integration |
+
+---
+
+## 📁 Project Structure
+
+```text
+ULTRON-AI/
+│
+├── app/
+│   ├── __init__.py
+│   ├── actions.py
+│   ├── assistant.py
+│   ├── config.py
+│   ├── main.py
+│   ├── memory.py
+│   ├── research.py
+│   ├── video.py
+│   ├── youtube.py
+│   ├── youtube_auth.py
+│   │
+│   └── static/
+│       ├── app.js
+│       ├── index.html
+│       ├── manifest.webmanifest
+│       └── style.css
+│
+├── knowledge/
+│   └── AI knowledge resources
+│
+├── workspace/
+│   ├── exports/
+│   └── videos/
+│
+├── .env.example
+├── .gitignore
+├── requirements.txt
+├── README.md
+└── run_windows.bat
 ```
 
-## 2. Install
+---
 
-Extract this folder, open PowerShell in it, then:
+## ⚙️ Installation Guide
+
+### Requirements
+
+- Windows 10 or Windows 11
+- Python 3.12 recommended
+- Git
+- Groq API key
+
+### 1. Clone the repository
+
+```bash
+git clone https://github.com/YOUR-USERNAME/ULTRON-AI.git
+```
+
+### 2. Open the project directory
+
+```bash
+cd ULTRON-AI
+```
+
+### 3. Create a virtual environment
+
+```bash
+py -3.12 -m venv .venv
+```
+
+### 4. Activate the environment
+
+```bash
+.venv\Scripts\activate
+```
+
+### 5. Install dependencies
+
+```bash
+pip install -r requirements.txt
+```
+
+### 6. Configure environment variables
+
+Create your `.env` file using the supplied example:
 
 ```powershell
-py -3.11 -m venv .venv
-.venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip
-pip install -r requirements.txt
 Copy-Item .env.example .env
 ```
 
-Edit `.env`. Set a long random `ULTRON_TOKEN`. Add `OPENAI_API_KEY` if you want AI chat
-and image analysis. Never share `.env` or commit it to Git.
+Open `.env` and configure your API credentials and application settings.
 
-## 3. Run
+For Groq, obtain an API key from:
 
-```powershell
-.\run_windows.bat
+https://console.groq.com/
+
+Never upload your actual `.env` file or API keys to GitHub.
+
+### 7. Launch ULTRON
+
+Run:
+
+```bash
+run_windows.bat
 ```
 
-Open `http://127.0.0.1:8000`.
+Alternatively, start the application manually using the appropriate Uvicorn command configured in the project.
 
-### Android connection
-
-1. Connect Android and Windows PC to the same trusted Wi-Fi.
-2. Find the PC's LAN IPv4 address with `ipconfig`.
-3. On Android Chrome, visit `http://PC-LAN-IP:8000`.
-4. Enter the same `ULTRON_TOKEN` in the dashboard.
-5. Optionally use Chrome's menu → Add to Home screen.
-
-Do not expose this development server directly to the public internet. For remote access,
-use a properly secured VPN such as Tailscale, and keep the token enabled. Browser camera
-and microphone permissions may require HTTPS on some devices; localhost is usually treated
-as a secure context, but a LAN HTTP address may not be.
-
-## 4. Voice
-
-- The dashboard uses the browser's SpeechRecognition API for speech input where supported.
-- Server-side speech output uses Edge TTS. The default voice is `en-US-GuyNeural`.
-- Voice availability and perceived gender vary by language and region. Change
-  `EDGE_TTS_VOICE` in `.env` to another supported voice if desired.
-
-## 5. Windows actions and safety
-
-The starter only exposes a small allowlist of applications. Edit `APP_ALLOWLIST` in
-`.env` to add exact executable paths. File operations are restricted to `workspace/`.
-Routine allowlisted actions can run without a confirmation prompt. Destructive operations,
-public uploads, arbitrary shell commands, and arbitrary code execution are intentionally
-not exposed as autonomous actions.
-
-Do not add an unrestricted "run any command" endpoint. If you later add code execution,
-run it in a disposable VM/container with resource limits and no access to secrets.
-
-## 6. Shorts workflow
-
-Place source footage in `workspace/videos/`. Create an optional `.srt` caption file.
-Use the dashboard's Shorts panel or call:
-
-```powershell
-curl -X POST http://127.0.0.1:8000/api/video/short `
-  -H "Content-Type: application/json" `
-  -H "X-ULTRON-TOKEN: YOUR_TOKEN" `
-  -d '{"input":"videos/source.mp4","output":"exports/my_short.mp4","captions":"videos/captions.srt"}'
-```
-
-The renderer applies:
-- 9:16, 1080×1920 output
-- vertical center crop
-- improved contrast/saturation and sharpening
-- optional burned-in SRT captions
-- H.264/AAC MP4 output
-
-### Your saved Shorts style profile
-
-The profile is based on the previous "7 Body Habits Ranked" editing direction:
-- Faster pacing while retaining the original topic and information
-- Preserve existing captions rather than replacing/re-animating them
-- Punch-in zooms, flash transitions, and whoosh sound effects
-- Improved contrast and saturation
-- Vertical 1080×1920 output
-
-This starter renderer implements the vertical format and visual enhancement foundation.
-Automated scene-aware cuts, animated caption recreation, flash transitions, whoosh placement,
-and infographic generation are marked as next-stage features; they need timeline/scene
-analysis and licensed or user-provided assets. It does not pretend those are completed.
-
-## 7. YouTube channel management
-
-Enable YouTube Data API v3 in Google Cloud, create OAuth Client ID → Desktop app, and save
-the downloaded file as `credentials.json` in the project root.
-
-Then run:
-
-```powershell
-python -m app.youtube_auth
-```
-
-A browser window opens for Google consent. The token is stored locally as `token.json`.
-Keep both credential files private.
-
-The included upload helper defaults to **private** visibility. Review the video, title,
-description, audience setting, and thumbnail before changing visibility in YouTube Studio.
-YouTube API quota and channel feature restrictions apply.
-
-## 8. Architecture
+Open your browser at:
 
 ```text
-Windows PC (ULTRON host)
-  ├── FastAPI backend
-  │    ├── Assistant / OpenAI adapter
-  │    ├── SQLite memory
-  │    ├── Windows allowlisted actions
-  │    ├── Web research
-  │    ├── Vision analysis
-  │    ├── FFmpeg video pipeline
-  │    └── YouTube Data API adapter
-  ├── Browser dashboard / PWA
-  │    ├── Red HUD interface
-  │    ├── Speech input
-  │    ├── TTS playback
-  │    └── Camera/image upload
-  └── Android browser / installed web app
-       └── Connects over trusted Wi-Fi or VPN
+http://127.0.0.1:8000
 ```
 
-## 9. Next development milestones
+---
 
-1. Add project-specific Shorts templates and exact caption typography.
-2. Add scene detection, silence removal, beat-aware cuts, punch-in keyframes,
-   flash transitions, and whoosh sound placement.
-3. Add script-to-video generation using user-approved image/video assets.
-4. Add YouTube analytics, comments moderation queue, playlists, and scheduled uploads.
-5. Add Android-native packaging only if a native app is needed.
+## 🔐 Security
 
-Start with private drafts and human review. Never give the assistant your Google password;
-use Google's OAuth consent flow.
+ULTRON is designed with local development and user control in mind.
+
+Security precautions:
+
+- API keys should remain in `.env`.
+- Credentials and authentication tokens should never be committed.
+- Local memory databases should remain private.
+- Computer automation should use controlled permissions.
+- Sensitive operations should require user confirmation.
+
+---
+
+## 🗺️ Future Development
+
+The long-term vision for ULTRON includes:
+
+- [ ] Advanced conversational intelligence.
+- [ ] Wake-word activation.
+- [ ] Improved voice conversations.
+- [ ] Advanced Windows PC control.
+- [ ] Camera-based visual recognition.
+- [ ] Expanded long-term memory.
+- [ ] Intelligent file management.
+- [ ] AI-generated video automation.
+- [ ] Advanced YouTube channel management.
+- [ ] Android companion integration.
+- [ ] Unified holographic assistant interface.
+
+---
+
+## 👨‍💻 Development
+
+ULTRON AI is an actively developing personal project.
+
+The goal is to gradually build a capable AI assistant that combines intelligence, automation, voice interaction, and multimedia tools into one system.
+
+Contributions, suggestions, and ideas for improvement are welcome.
+
+---
+
+## ⚠️ Project Status
+
+**Version:** 0.1  
+**Build:** Local Development Build  
+**Platform:** Windows  
+**Status:** Under Active Development
+
+Some features are still experimental or under development.
+
+---
+
+## 📜 License
+
+No open-source license has been assigned yet. All rights are reserved by the project owner unless a license is added.
+
+---
+
+<p align="center">
+
+**ULTRON AI**
+
+*One Interface. Multiple Capabilities. Endless Possibilities.*
+
+</p>

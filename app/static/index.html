@@ -14,28 +14,22 @@
 <main class="stage">
   <section class="hero">
     <div class="hero-copy"><span class="eyebrow"><i></i> NEURAL CORE // ONLINE</span><h1>YOUR PERSONAL<br><em>AI ASSISTANT</em></h1><p>One intelligence. Every capability.</p></div>
-    <button class="helmet-wrap wake-orb" id="wakeOrb" type="button" aria-label="Activate ULTRON wake-word listening">
+    <button class="helmet-wrap wake-orb" id="wakeOrb" type="button" aria-label="Activate ULTRON">
       <div class="hud hud-left">SYS.ONLINE<br>NEURAL LINK: STABLE<br>THREAT LEVEL: ZERO<br>CORE TEMP: NOMINAL</div>
-      <svg class="helmet" viewBox="0 0 420 460" xmlns="http://www.w3.org/2000/svg">
-        <defs>
-          <linearGradient id="metal" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff"/><stop offset=".18" stop-color="#5d6069"/><stop offset=".34" stop-color="#f1f1f4"/><stop offset=".52" stop-color="#252832"/><stop offset=".72" stop-color="#aeb0b8"/><stop offset="1" stop-color="#171922"/></linearGradient>
-          <linearGradient id="redmetal" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffb2b8"/><stop offset=".25" stop-color="#e51d3d"/><stop offset=".7" stop-color="#570719"/><stop offset="1" stop-color="#16060b"/></linearGradient>
-          <filter id="glow"><feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-        </defs>
-        <path d="M210 18 326 75 380 173 356 327 286 414 210 444 134 414 64 327 40 173 94 75Z" fill="#090b11" stroke="#7e152a" stroke-width="3"/>
-        <path d="M210 28 303 81 350 174 330 302 274 385 210 422 146 385 90 302 70 174 117 81Z" fill="url(#metal)" stroke="#f04a60" stroke-width="2"/>
-        <path d="M210 30 238 90 229 181 250 270 210 400 170 270 191 181 182 90Z" fill="url(#redmetal)" stroke="#ff5269" stroke-width="2"/>
-        <path d="M88 168 171 130 190 190 147 220 88 209Z" fill="#151923" stroke="#aab0bb" stroke-width="5"/><path d="M332 168 249 130 230 190 273 220 332 209Z" fill="#151923" stroke="#aab0bb" stroke-width="5"/>
-        <path d="M101 185 171 157 151 194 107 205Z" fill="#ff344f" filter="url(#glow)"/><path d="M319 185 249 157 269 194 313 205Z" fill="#ff344f" filter="url(#glow)"/>
-        <path d="M150 226 191 211 181 300 151 342 119 293Z" fill="#20242d" stroke="#8d929c" stroke-width="4"/><path d="M270 226 229 211 239 300 269 342 301 293Z" fill="#20242d" stroke="#8d929c" stroke-width="4"/>
-        <path d="M180 306 210 278 240 306 230 372 210 395 190 372Z" fill="#11151d" stroke="#c4c7cf" stroke-width="4"/>
-        <path d="M194 332 210 319 226 332 218 357 202 357Z" fill="url(#redmetal)" stroke="#ff5269" stroke-width="2"/>
-        <path d="M116 83 162 55 183 100 140 134Z M304 83 258 55 237 100 280 134Z" fill="#30343e" stroke="#e1e3e8" stroke-width="3"/>
-        <path d="M70 174 42 235 84 318 112 344 95 264Z M350 174 378 235 336 318 308 344 325 264Z" fill="#181c25" stroke="#a6aab4" stroke-width="4"/>
-        <path d="M210 28V422" stroke="#ff405a" stroke-width="3" opacity=".9" filter="url(#glow)"/>
-        <path d="M95 370 145 410 210 438 275 410 325 370" fill="none" stroke="#ff3d58" stroke-width="2" opacity=".8"/>
-      </svg>
-      <div class="hud hud-right">ULTRON / 02<br>COGNITIVE ENGINE<br>VOICE: READY<br>AWAITING INPUT</div>
+      <div class="reactor-scene" aria-hidden="true">
+        <div class="reactor-grid"></div>
+        <div class="reactor-halo halo-outer"></div>
+        <div class="reactor-halo halo-inner"></div>
+        <div class="reactor-ring ring-back"></div>
+        <div class="reactor-core">
+          <div class="core-glass"></div><div class="core-aperture"></div>
+          <div class="core-beam"></div><div class="core-spark"></div>
+        </div>
+        <div class="reactor-ring ring-front"></div>
+        <div class="reactor-sweep"></div>
+        <div class="reactor-readout readout-left">NEURAL CORE<br><b>STABLE</b></div>
+        <div class="reactor-readout readout-right">POWER OUTPUT<br><b>98.7%</b></div>
+      </div>     <div class="hud hud-right">ULTRON / 02<br>COGNITIVE ENGINE<br>VOICE: READY<br>AWAITING INPUT</div>
       <div class="orbit orbit-a"></div><div class="orbit orbit-b"></div>
     </button>
     <div class="hero-caption"><span class="redline"></span><strong id="wakeTitle">ULTRON IS STANDBY</strong><small id="wakeHint">Click the orb, then say “ULTRON WAKE UP”.</small></div>

@@ -122,7 +122,7 @@ ULTRON-AI/
 ### 1. Clone the repository
 
 ```bash
-git clone https://github.com/YOUR-USERNAME/ULTRON-AI.git
+git clone https://github.com/ams203gamer-lgtm/ultron1.2.git
 ```
 
 ### 2. Open the project directory
@@ -157,7 +157,7 @@ Create your `.env` file using the supplied example:
 Copy-Item .env.example .env
 ```
 
-Open `.env` and configure your API credentials and application settings.
+Open `.env` and configure `ULTRON_TOKEN`, `GROQ_API_KEY`, `GROQ_MODEL`, and `GROQ_VISION_MODEL`. The vision model must support image inputs.
 
 For Groq, obtain an API key from:
 

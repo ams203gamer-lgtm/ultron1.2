@@ -7,7 +7,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 import edge_tts
 from openai import OpenAI
-from .config import ROOT, TOKEN, OPENAI_API_KEY, OPENAI_MODEL, EDGE_TTS_VOICE, WORKSPACE
+from .config import ROOT, TOKEN, OPENAI_API_KEY, OPENAI_MODEL, GROQ_VISION_MODEL, EDGE_TTS_VOICE, WORKSPACE
 from .memory import init_db, recent_messages, clear_memory
 from .assistant import chat
 from .actions import open_app, list_workspace, create_folder, rename_item, copy_item, move_item, delete_item
@@ -173,21 +173,32 @@ async def api_vision(file: UploadFile = File(...),
                      x_ultron_token: str | None = Header(default=None)):
     authorize(x_ultron_token)
     if not OPENAI_API_KEY:
-        raise HTTPException(503, "Configure OPENAI_API_KEY to enable vision.")
+        raise HTTPException(503, "Configure GROQ_API_KEY in .env to enable vision.")
+    if not GROQ_VISION_MODEL:
+        raise HTTPException(503, "Configure GROQ_VISION_MODEL in .env to enable vision.")
+    if not file.content_type or not file.content_type.startswith("image/"):
+        raise HTTPException(415, "Upload a valid image file.")
     data = await file.read()
+    if not data:
+        raise HTTPException(400, "The uploaded image is empty.")
     if len(data) > 8 * 1024 * 1024:
         raise HTTPException(413, "Image must be 8 MB or smaller.")
-    mime = file.content_type or "image/jpeg"
+    mime = file.content_type
     encoded = base64.b64encode(data).decode("ascii")
-    client = OpenAI(api_key=OPENAI_API_KEY)
-    response = client.responses.create(
-        model=OPENAI_MODEL,
-        input=[{"role": "user", "content": [
-            {"type": "input_text", "text": "Describe this image and answer what is visibly present. Do not infer sensitive traits."},
-            {"type": "input_image", "image_url": f"data:{mime};base64,{encoded}"}
-        ]}]
-    )
-    return {"analysis": response.output_text}
+    client = OpenAI(api_key=OPENAI_API_KEY, base_url="https://api.groq.com/openai/v1")
+    try:
+        response = client.chat.completions.create(
+            model=GROQ_VISION_MODEL,
+            messages=[{"role": "user", "content": [
+                {"type": "text", "text": "Describe this image and answer what is visibly present. Do not infer sensitive traits."},
+                {"type": "image_url", "image_url": {"url": f"data:{mime};base64,{encoded}"}}
+            ]}],
+            max_completion_tokens=1024
+        )
+        analysis = response.choices[0].message.content or "I could not analyze this image."
+        return {"analysis": analysis}
+    except Exception as exc:
+        raise HTTPException(502, f"Vision provider error: {exc}")
 
 @app.post("/api/speak")
 async def api_speak(req: ChatRequest, x_ultron_token: str | None = Header(default=None)):

@@ -4,3 +4,33 @@
 
 /* Wake-word interaction */
 [hidden]{display:none!important}.wake-orb{appearance:none;border:0;background:transparent;color:inherit;padding:0;cursor:pointer;transition:filter .25s,transform .25s}.wake-orb:focus-visible{outline:2px solid #ff526b;outline-offset:8px;border-radius:45%}.wake-orb:hover{filter:brightness(1.16) drop-shadow(0 0 22px #ff2948aa);transform:scale(1.015)}.wake-orb.is-listening{filter:brightness(1.25) drop-shadow(0 0 28px #ff183a);animation:wakePulse 1.4s ease-in-out infinite}.wake-orb.is-awake{filter:drop-shadow(0 0 24px #ff183a99)}@keyframes wakePulse{0%,100%{transform:scale(1);filter:brightness(1.05) drop-shadow(0 0 12px #ff183a66)}50%{transform:scale(1.035);filter:brightness(1.35) drop-shadow(0 0 34px #ff183a)}}
+
+/* Reactor interface: layered light, depth and motion instead of a flat character graphic. */
+.hero{min-height:590px;isolation:isolate}
+.hero:before{top:24px;opacity:.65}
+.helmet-wrap{height:370px;width:min(720px,96vw);margin-top:4px;isolation:isolate;overflow:visible}
+.reactor-scene{position:relative;width:min(570px,88vw);height:360px;display:grid;place-items:center;perspective:900px;transform-style:preserve-3d}
+.reactor-grid{position:absolute;inset:12% 8%;opacity:.23;background:linear-gradient(rgba(255,48,77,.18) 1px,transparent 1px),linear-gradient(90deg,rgba(255,48,77,.18) 1px,transparent 1px);background-size:28px 28px;mask-image:radial-gradient(ellipse,black 8%,transparent 72%);transform:rotateX(64deg) translateY(18px)}
+.reactor-halo{position:absolute;border-radius:50%;pointer-events:none}
+.halo-outer{width:340px;height:340px;background:radial-gradient(circle,rgba(255,24,60,.13),rgba(255,24,60,.035) 46%,transparent 70%);filter:blur(9px);box-shadow:0 0 100px rgba(255,25,55,.17)}
+.halo-inner{width:210px;height:210px;background:radial-gradient(circle,rgba(255,70,94,.32),rgba(122,5,30,.16) 48%,transparent 72%);filter:blur(5px)}
+.reactor-core{position:relative;width:166px;height:166px;border-radius:50%;overflow:hidden;background:radial-gradient(circle at 36% 28%,#fff0f2 0,#ff7185 5%,#b91336 14%,#310815 38%,#09070c 63%,#ff405b 67%,#210710 73%,#07060a 79%);border:1px solid rgba(255,157,171,.8);box-shadow:inset 0 0 24px #ff829455,inset 0 -22px 38px #000,0 0 25px #ff294866,0 0 75px #ff294844,0 0 130px #ff294822;transform:translateZ(30px);animation:coreBreathe 4s ease-in-out infinite}
+.core-glass{position:absolute;inset:8px;border-radius:50%;border:1px solid #ffb3bd77;background:linear-gradient(135deg,#ffffff26,transparent 36%,#ff304322 65%,transparent);box-shadow:inset 0 0 24px #ff516333}
+.core-aperture{position:absolute;inset:29px;border-radius:50%;border:1px solid #ff667c99;background:radial-gradient(circle,#ffb4bd 0 2%,#ff3858 4%,#8c0b2b 16%,#180711 46%,#05050a 70%);box-shadow:0 0 25px #ff244d99,inset 0 0 20px #ff244d55}
+.core-beam{position:absolute;left:50%;top:8%;height:84%;width:2px;background:linear-gradient(transparent,#fff9fa,#ff3154,transparent);box-shadow:0 0 12px #ff526a;transform:translateX(-50%);opacity:.85}
+.core-spark{position:absolute;left:25%;top:22%;width:28px;height:9px;border-radius:50%;background:#fff;filter:blur(7px);opacity:.8;transform:rotate(-34deg)}
+.reactor-ring{position:absolute;border-radius:50%;border:1px solid transparent;pointer-events:none}
+.ring-back{width:280px;height:280px;border-color:#ff4d674f #ff4d6712 #ff4d6788 #ff4d6712;transform:rotateX(68deg) rotateZ(-24deg);box-shadow:0 0 18px #ff294822;animation:ringSpin 18s linear infinite}
+.ring-front{width:238px;height:238px;border-color:#ff8b9a99 transparent #ff294877 transparent;transform:rotateX(72deg) rotateZ(26deg);box-shadow:0 0 18px #ff294833;animation:ringSpinReverse 13s linear infinite}
+.reactor-sweep{position:absolute;width:310px;height:310px;border-radius:50%;border:2px solid transparent;border-top-color:#ff9ba9;border-right-color:#ff294855;transform:rotateX(68deg);filter:drop-shadow(0 0 8px #ff2948);animation:ringSpin 5s linear infinite}
+.reactor-readout{position:absolute;top:47%;font:8px/1.9 "Consolas",monospace;letter-spacing:2px;color:#a9a0aa;text-shadow:0 0 12px #ff294866}
+.reactor-readout b{color:#ff8797;font-weight:600}
+.readout-left{left:2%;text-align:right}.readout-right{right:2%;text-align:left}
+.wake-orb.is-listening .reactor-core{box-shadow:inset 0 0 28px #ffb0bc88,0 0 35px #ff2948,0 0 110px #ff294888}
+.wake-orb.is-awake .reactor-core{animation:coreAwake 1.8s ease-in-out infinite alternate}
+@keyframes ringSpin{to{transform:rotateX(68deg) rotateZ(336deg)}}
+@keyframes ringSpinReverse{to{transform:rotateX(72deg) rotateZ(-334deg)}}
+@keyframes coreBreathe{0%,100%{filter:brightness(.92);transform:translateZ(30px) scale(.98)}50%{filter:brightness(1.2);transform:translateZ(30px) scale(1.025)}}
+@keyframes coreAwake{from{filter:brightness(1);box-shadow:inset 0 0 24px #ff829455,0 0 30px #ff2948,0 0 90px #ff294877}to{filter:brightness(1.45);box-shadow:inset 0 0 35px #fff8,0 0 48px #ff2948,0 0 145px #ff2948}}
+@media(max-width:700px){.hero{min-height:490px}.helmet-wrap{height:300px;margin-top:8px}.reactor-scene{height:300px}.reactor-core{width:136px;height:136px}.core-aperture{inset:24px}.ring-back{width:230px;height:230px}.ring-front{width:198px;height:198px}.reactor-sweep{width:255px;height:255px}.halo-outer{width:280px;height:280px}.reactor-readout{font-size:6px;letter-spacing:1px}.readout-left{left:0}.readout-right{right:0}}
+@media(prefers-reduced-motion:reduce){.reactor-core,.ring-back,.ring-front,.reactor-sweep,.wake-orb.is-listening,.wake-orb.is-awake{animation:none!important}}

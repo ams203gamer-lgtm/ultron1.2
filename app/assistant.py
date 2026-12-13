@@ -15,14 +15,34 @@ contrast/saturation, and clear infographic-style visuals. Do not invent channel 
 or claim a video was uploaded unless confirmed.'''
 
 def chat(user_text: str) -> str:
-    # Answer direct current-date questions from the server clock, not the language model.
-    date_question = user_text.lower()
+    # Answer date/day questions from the server clock, not a language-model guess.
+    date_question = user_text.lower().strip()
+    history = recent_messages(6)
     date_phrases = (
-        "today's date", "todays date", "what is today's date",
-        "what date is it today", "what day is today", "what day is it today",
-        "what is today", "current date", "current day",
+        "today's date", "todays date", "what's the date", "what is the date",
+        "what date is it", "what date is today", "what day is today",
+        "what day is it", "what is today", "what's today", "current date",
+        "current day", "what is the day", "what is day", "which day",
+        "what day", "weekday", "day today",
     )
-    if any(phrase in date_question for phrase in date_phrases):
+    is_date_question = any(phrase in date_question for phrase in date_phrases)
+
+    # Treat short location follow-ups (e.g. "in India") as part of the
+    # immediately preceding date/day exchange.
+    last_user_message = next(
+        (m["content"].lower() for m in reversed(history) if m["role"] == "user"),
+        ""
+    )
+    previous_was_date_question = any(
+        phrase in last_user_message
+        for phrase in date_phrases
+    )
+    is_date_followup = (
+        date_question in ("in india", "india", "in india?", "and in india")
+        and previous_was_date_question
+    )
+
+    if is_date_question or is_date_followup:
         now = datetime.now(ZoneInfo("Asia/Kolkata"))
         answer = f"Today is {now.strftime('%A, %d %B %Y')} (India time, Asia/Kolkata)."
         add_message("user", user_text)
@@ -39,8 +59,6 @@ def chat(user_text: str) -> str:
         api_key=OPENAI_API_KEY,
         base_url=OPENAI_BASE_URL
     )
-
-    history = recent_messages(10)
 
     messages = [
         {"role": "system", "content": SYSTEM_PROMPT}

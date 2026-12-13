@@ -55,6 +55,15 @@ function showOpenWebsiteButton(url,label){
   body.appendChild(button);
 }
 async function runSearch(q){const d=await api("/api/research",{method:"POST",body:JSON.stringify({query:q})});addMessage(showResults(d.results),"bot",true)}
+async function waitForCompanionCommand(id){
+  for(let i=0;i<20;i++){
+    await new Promise(resolve=>setTimeout(resolve,1500));
+    const state=await api("/api/companion/commands/"+encodeURIComponent(id));
+    if(state.status==="completed"){addMessage("Windows companion: "+(state.message||"Action completed."));return}
+    if(state.status==="failed"){addMessage("Windows companion error: "+(state.message||"Action failed."));return}
+  }
+  addMessage("The command is still waiting. Check that your Windows companion is running.");
+}
 async function runCommand(raw){const first=raw.trim();
  if(/^(?:please\s+)?(?:open|go to|launch|visit)\s+(?:www\.)?youtube(?:\.com)?(?:\/.*)?[.! ]*$/i.test(first)){
   addMessage(first,"user");
@@ -64,6 +73,8 @@ async function runCommand(raw){const first=raw.trim();
  const space=first.indexOf(" ");const cmd=(space<0?first:first.slice(0,space)).toLowerCase();const arg=space<0?"":first.slice(space+1).trim();
  if(cmd==="/search"){if(!arg)throw Error("Usage: /search your search terms");addMessage("Searching the web for: "+arg,"user");await runSearch(arg);return true}
  if(cmd==="/open"){if(!arg)throw Error("Usage: /open notepad.exe");addMessage("Open app: "+arg,"user");const d=await api("/api/action/open-app",{method:"POST",body:JSON.stringify({app:arg})});addMessage(d.message||"App launch request completed.");return true}
+ if(cmd==="/pcopen"){if(!arg)throw Error("Usage: /pcopen notepad.exe");if(!confirm("Allow ULTRON to open "+arg+" on your paired Windows laptop?"))return true;addMessage("Requesting Windows app launch: "+arg,"user");const d=await api("/api/companion/commands",{method:"POST",body:JSON.stringify({action:"open_app",app:arg})});addMessage("Windows command queued. Waiting for your companion…");await waitForCompanionCommand(d.command_id);return true}
+ if(cmd==="/pcurl"){if(!arg)throw Error("Usage: /pcurl https://example.com");if(!confirm("Open this website on your paired Windows laptop?\\n"+arg))return true;addMessage("Requesting website open on Windows: "+arg,"user");const d=await api("/api/companion/commands",{method:"POST",body:JSON.stringify({action:"open_url",url:arg})});addMessage("Windows command queued. Waiting for your companion…");await waitForCompanionCommand(d.command_id);return true}
  if(cmd==="/files"){const d=await api("/api/files");addMessage("Workspace files:\n"+JSON.stringify(d.items,null,2));return true}
  if(cmd==="/short"){const parts=arg.split("|").map(x=>x.trim());if(!parts[0]||!parts[1])throw Error("Usage: /short videos/source.mp4 | exports/short.mp4 | optional-captions.srt");const d=await api("/api/video/short",{method:"POST",body:JSON.stringify({input:parts[0],output:parts[1],captions:parts[2]||null})});addMessage("Video render result:\n"+JSON.stringify(d,null,2));return true}
  return false}

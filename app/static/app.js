@@ -6,7 +6,43 @@ function addMessage(text,who="bot",html=false){const row=document.createElement(
 function setStatus(text,online=false){$("statusText").textContent=text;$("stateDot").style.background=online?"#62e6ae":"#ff3a51";$("stateDot").style.boxShadow=online?"0 0 12px #62e6ae":"0 0 12px #ff3048"}
 async function connect(){localStorage.setItem("ultron_token",$("token").value.trim());try{await api("/api/status");setStatus("SECURE LINK ESTABLISHED",true);$("connectionHint").textContent="Connection established. Token saved in this browser."}catch(e){setStatus("LINK ERROR");$("connectionHint").textContent=e.message}}
 $("saveToken").onclick=connect;$("settingsBtn").onclick=()=>{$("settingsPanel").hidden=!$("settingsPanel").hidden};$("closeSettings").onclick=()=>$("settingsPanel").hidden=true;if(token())$("token").value=token();
-async function speak(text){try{const r=await fetch("/api/speak",{method:"POST",headers:headers(),body:JSON.stringify({message:text})});if(r.ok){const u=URL.createObjectURL(await r.blob());const a=new Audio(u);a.onended=()=>URL.revokeObjectURL(u);await a.play()}}catch(_) {}}
+
+// Prevent ULTRON's microphone listeners from hearing its own text-to-speech audio.
+let ttsSpeaking=false, ttsAudio=null, ttsResumeTimer=null;
+function pauseListeningForSpeech(){
+  clearTimeout(ttsResumeTimer);
+  if(typeof wakeRecognition!=="undefined"&&wakeRecognition){
+    const r=wakeRecognition;wakeRecognition=null;wakeActive=false;
+    try{r.stop()}catch(_){}
+  }
+  if(typeof commandRecognition!=="undefined"&&commandRecognition){
+    const r=commandRecognition;commandRecognition=null;
+    try{r.stop()}catch(_){}
+  }
+}
+function resumeListeningAfterSpeech(){
+  clearTimeout(ttsResumeTimer);
+  ttsResumeTimer=setTimeout(()=>{
+    if(typeof awake!=="undefined"&&awake)startVoiceCommand();
+    else if(typeof awake!=="undefined"&&!awake)beginWakeListening();
+  },700);
+}
+async function speak(text){
+  ttsSpeaking=true;
+  pauseListeningForSpeech();
+  try{
+    const r=await fetch("/api/speak",{method:"POST",headers:headers(),body:JSON.stringify({message:text})});
+    if(!r.ok)throw new Error("Speech request failed");
+    const u=URL.createObjectURL(await r.blob());
+    const a=new Audio(u);ttsAudio=a;
+    await new Promise(resolve=>{
+      const finish=()=>{URL.revokeObjectURL(u);if(ttsAudio===a)ttsAudio=null;resolve()};
+      a.onended=finish;a.onerror=finish;
+      a.play().catch(finish);
+    });
+  }catch(_){}
+  finally{ttsSpeaking=false;resumeListeningAfterSpeech()}
+}
 function showResults(results){if(!results.length)return "No results found.";return results.map(r=>`<div class="result-item"><a href="${escapeAttr(r.url)}" target="_blank" rel="noopener">${escapeHtml(r.title||"Untitled result")}</a><p>${escapeHtml(r.snippet||"")}</p></div>`).join("")}
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}function escapeAttr(s){return escapeHtml(s).replace(/`/g,"&#96;")}
 async function runSearch(q){const d=await api("/api/research",{method:"POST",body:JSON.stringify({query:q})});addMessage(showResults(d.results),"bot",true)}
@@ -40,26 +76,27 @@ function activateUltron(){
   if(awake)return;
   awake=true;
   if(wakeRecognition){try{wakeRecognition.stop()}catch(_){}}
-  wakeActive=false;
+  wakeRecognition=null;wakeActive=false;
   $("wakeOrb").classList.remove("is-listening");
   $("wakeOrb").classList.add("is-awake");
   $("wakeTitle").textContent="ULTRON IS AWAKE";
   $("wakeHint").textContent=manualConsoleOpen?"Voice command mode active. Type or speak your request.":"Wake phrase detected. Listening for your command.";
   setStatus("ULTRON AWAKE",true);
   speak("I am awake. How may I assist you?");
-  startVoiceCommand();
 }
 function startVoiceCommand(){
+  if(ttsSpeaking||!awake)return;
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
   if(!SR){$("wakeHint").textContent="Wake word detected. Click the orb to type your command.";return}
   if(commandRecognition)return;
   const r=new SR();commandRecognition=r;r.lang="en-IN";r.continuous=false;r.interimResults=false;
-  r.onresult=e=>{const phrase=e.results[0][0].transcript.trim();if(!phrase)return;if(/ultron[\s,.-]*(go to sleep|sleep|stand by|standby)/i.test(phrase)){speak("Entering standby.");setStandby();return;}$("wakeHint").textContent="Processing your voice command…";$ ("message").value=phrase;send().finally(()=>{if(awake){$("wakeHint").textContent="ULTRON is awake. Say another command, or say ULTRON go to sleep.";commandRecognition=null;startVoiceCommand();}})};
-  r.onerror=()=>{commandRecognition=null;if(awake)$("wakeHint").textContent="Voice command not captured. Click the orb to type."};
+  r.onresult=e=>{const phrase=e.results[0][0].transcript.trim();if(!phrase)return;if(/ultron[\s,.-]*(go to sleep|sleep|stand by|standby)/i.test(phrase)){speak("Entering standby.");setStandby();return;}$("wakeHint").textContent="Processing your voice command…";$("message").value=phrase;send().finally(()=>{if(awake&&!ttsSpeaking){$("wakeHint").textContent="ULTRON is awake. Say another command, or say ULTRON go to sleep.";commandRecognition=null;startVoiceCommand();}})};
+  r.onerror=()=>{commandRecognition=null;if(awake&&!ttsSpeaking)$("wakeHint").textContent="Voice command not captured. Click the orb to type."};
   r.onend=()=>{if(commandRecognition===r)commandRecognition=null};
   try{r.start()}catch(_){commandRecognition=null}
 }
 function beginWakeListening(){
+  if(ttsSpeaking)return;
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
   if(!SR){$("wakeHint").textContent="This browser does not support wake-word listening. Click the orb to type.";setStatus("VOICE WAKE UNAVAILABLE");return}
   if(awake||wakeActive)return;
@@ -69,15 +106,15 @@ function beginWakeListening(){
   $("wakeHint").textContent="Listening only for “ULTRON WAKE UP”. Click the orb to reveal typing.";
   setStatus("LISTENING FOR WAKE WORD");
   wakeRecognition.onresult=e=>{let heard="";for(let i=e.resultIndex;i<e.results.length;i++)if(e.results[i].isFinal)heard+=e.results[i][0].transcript+" ";if(/ultron[\s,.-]*(wake up|wake|awake)/i.test(heard))activateUltron()};
-  wakeRecognition.onerror=e=>{wakeActive=false;$("wakeOrb").classList.remove("is-listening");if(e.error==="not-allowed"||e.error==="service-not-allowed"){$("wakeHint").textContent="Microphone permission is needed for wake-word detection. Allow it in Edge site settings.";setStatus("MICROPHONE PERMISSION NEEDED")}else if(!awake){$("wakeHint").textContent="Wake-word listener paused by the browser. Click the orb to retry or type.";setStatus("WAKE LISTENER PAUSED")}};
-  wakeRecognition.onend=()=>{wakeActive=false;$("wakeOrb").classList.remove("is-listening");if(!awake){clearTimeout(restartWakeTimer);restartWakeTimer=setTimeout(beginWakeListening,900)}};
+  wakeRecognition.onerror=e=>{wakeActive=false;$("wakeOrb").classList.remove("is-listening");if(e.error==="not-allowed"||e.error==="service-not-allowed"){$("wakeHint").textContent="Microphone permission is needed for wake-word detection. Allow it in Edge site settings.";setStatus("MICROPHONE PERMISSION NEEDED")}else if(!awake&&!ttsSpeaking){$("wakeHint").textContent="Wake-word listener paused by the browser. Click the orb to retry or type.";setStatus("WAKE LISTENER PAUSED")}};
+  wakeRecognition.onend=()=>{wakeActive=false;$("wakeOrb").classList.remove("is-listening");if(!awake&&!ttsSpeaking){clearTimeout(restartWakeTimer);restartWakeTimer=setTimeout(beginWakeListening,900)}};
   try{wakeRecognition.start()}catch(_){wakeActive=false;$("wakeOrb").classList.remove("is-listening")}
 }
 $("wakeOrb").addEventListener("click",()=>{
   if(!manualConsoleOpen){showManualConsole();$("wakeHint").textContent=awake?"ULTRON awake. Type a command below.":"Typing console open. Wake-word monitoring remains active.";}
   else{$("composerWrap").hidden=true;$("quickActions").hidden=true;$("chatlog").hidden=true;manualConsoleOpen=false;$("wakeHint").textContent=awake?"ULTRON is awake and listening for voice commands.":"Listening only for “ULTRON WAKE UP”. Click the orb to type.";}
 });
-$("listen").onclick=()=>{startVoiceCommand()};
+$("listen").onclick=()=>{if(!ttsSpeaking)startVoiceCommand()};
 // Typed or spoken sleep command returns ULTRON to wake-word-only standby.
 const originalSend=send;
 send=async function(){const value=$("message").value.trim();if(/^ultron[\s,.-]*(go to sleep|sleep|stand by|standby)[.! ]*$/i.test(value)){ $("message").value="";addMessage(value,"user");addMessage("Entering standby. I will only listen for the wake phrase.");speak("Entering standby.");setStandby();return;}return originalSend()};

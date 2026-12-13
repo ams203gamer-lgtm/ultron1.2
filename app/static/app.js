@@ -56,7 +56,7 @@ function showOpenWebsiteButton(url,label){
 }
 async function runSearch(q){const d=await api("/api/research",{method:"POST",body:JSON.stringify({query:q})});addMessage(showResults(d.results),"bot",true)}
 async function runCommand(raw){const first=raw.trim();
- if(/^(?:please\\s+)?(?:open|go to|launch|visit)\\s+(?:www\\.)?youtube(?:\\.com)?(?:\\/.*)?[.! ]*$/i.test(first)){
+ if(/^(?:please\s+)?(?:open|go to|launch|visit)\s+(?:www\.)?youtube(?:\.com)?(?:\/.*)?[.! ]*$/i.test(first)){
   addMessage(first,"user");
   showOpenWebsiteButton("https://www.youtube.com/","YouTube");
   return true;
@@ -115,7 +115,7 @@ function startVoiceCommand(){
     }
     if(!phrase)return;
     receivedCommand=true;
-    if(/ultron[\\s,.-]*(go to sleep|sleep|stand by|standby)/i.test(phrase)){speak("Entering standby.");setStandby();return;}
+    if(/ultron[\s,.-]*(go to sleep|sleep|stand by|standby)/i.test(phrase)){speak("Entering standby.");setStandby();return;}
     $("wakeHint").textContent="I heard: “"+phrase+"”. Processing…";
     $("message").value=phrase;
     send().finally(()=>{

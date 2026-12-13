@@ -45,8 +45,23 @@ async function speak(text){
 }
 function showResults(results){if(!results.length)return "No results found.";return results.map(r=>`<div class="result-item"><a href="${escapeAttr(r.url)}" target="_blank" rel="noopener">${escapeHtml(r.title||"Untitled result")}</a><p>${escapeHtml(r.snippet||"")}</p></div>`).join("")}
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}function escapeAttr(s){return escapeHtml(s).replace(/`/g,"&#96;")}
+function showOpenWebsiteButton(url,label){
+  const body=addMessage("Tap the button below to open "+label+" in a new browser tab.");
+  const button=document.createElement("button");
+  button.type="button";
+  button.className="quick";
+  button.textContent="OPEN "+label.toUpperCase();
+  button.addEventListener("click",()=>window.open(url,"_blank","noopener,noreferrer"));
+  body.appendChild(button);
+}
 async function runSearch(q){const d=await api("/api/research",{method:"POST",body:JSON.stringify({query:q})});addMessage(showResults(d.results),"bot",true)}
-async function runCommand(raw){const first=raw.trim();const space=first.indexOf(" ");const cmd=(space<0?first:first.slice(0,space)).toLowerCase();const arg=space<0?"":first.slice(space+1).trim();
+async function runCommand(raw){const first=raw.trim();
+ if(/^(?:please\\s+)?(?:open|go to|launch|visit)\\s+(?:www\\.)?youtube(?:\\.com)?(?:\\/.*)?[.! ]*$/i.test(first)){
+  addMessage(first,"user");
+  showOpenWebsiteButton("https://www.youtube.com/","YouTube");
+  return true;
+ }
+ const space=first.indexOf(" ");const cmd=(space<0?first:first.slice(0,space)).toLowerCase();const arg=space<0?"":first.slice(space+1).trim();
  if(cmd==="/search"){if(!arg)throw Error("Usage: /search your search terms");addMessage("Searching the web for: "+arg,"user");await runSearch(arg);return true}
  if(cmd==="/open"){if(!arg)throw Error("Usage: /open notepad.exe");addMessage("Open app: "+arg,"user");const d=await api("/api/action/open-app",{method:"POST",body:JSON.stringify({app:arg})});addMessage(d.message||"App launch request completed.");return true}
  if(cmd==="/files"){const d=await api("/api/files");addMessage("Workspace files:\n"+JSON.stringify(d.items,null,2));return true}

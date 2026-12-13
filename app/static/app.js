@@ -11,19 +11,17 @@ $("saveToken").onclick=connect;$("settingsBtn").onclick=()=>{$("settingsPanel").
 let ttsSpeaking=false, ttsAudio=null, ttsResumeTimer=null;
 function pauseListeningForSpeech(){
   clearTimeout(ttsResumeTimer);
-  if(typeof wakeRecognition!=="undefined"&&wakeRecognition){
+  // Keep command recognition running while ULTRON speaks so "Stop ULTRON"
+  // can interrupt TTS. Only pause the standby wake-word listener.
+  if(!awake&&typeof wakeRecognition!=="undefined"&&wakeRecognition){
     const r=wakeRecognition;wakeRecognition=null;wakeActive=false;
-    try{r.stop()}catch(_){}
-  }
-  if(typeof commandRecognition!=="undefined"&&commandRecognition){
-    const r=commandRecognition;commandRecognition=null;
     try{r.stop()}catch(_){}
   }
 }
 function resumeListeningAfterSpeech(){
   clearTimeout(ttsResumeTimer);
   ttsResumeTimer=setTimeout(()=>{
-    if(typeof awake!=="undefined"&&awake)startVoiceCommand();
+    if(typeof awake!=="undefined"&&awake&&!commandRecognition)startVoiceCommand();
     else if(typeof awake!=="undefined"&&!awake)beginWakeListening();
   },700);
 }
@@ -106,7 +104,7 @@ function activateUltron(){
   speak("I am awake. How may I assist you?");
 }
 function startVoiceCommand(){
-  if(ttsSpeaking||!awake)return;
+  if(!awake)return;
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
   if(!SR){$("wakeHint").textContent="Speech recognition is not supported in this browser. Click the orb to type.";return}
   if(commandRecognition)return;
@@ -146,7 +144,7 @@ function startVoiceCommand(){
   };
   r.onend=()=>{
     if(commandRecognition===r)commandRecognition=null;
-    if(awake&&!ttsSpeaking&&!receivedCommand){
+    if(awake&&!receivedCommand){
       clearTimeout(commandRestartTimer);
       commandRestartTimer=setTimeout(startVoiceCommand,600);
     }

@@ -1,4 +1,6 @@
 from openai import OpenAI
+from datetime import datetime
+from zoneinfo import ZoneInfo
 from .config import OPENAI_API_KEY, OPENAI_MODEL, OPENAI_BASE_URL
 from .memory import recent_messages, add_message
 
@@ -13,6 +15,20 @@ contrast/saturation, and clear infographic-style visuals. Do not invent channel 
 or claim a video was uploaded unless confirmed.'''
 
 def chat(user_text: str) -> str:
+    # Answer direct current-date questions from the server clock, not the language model.
+    date_question = user_text.lower()
+    date_phrases = (
+        "today's date", "todays date", "what is today's date",
+        "what date is it today", "what day is today", "what day is it today",
+        "what is today", "current date", "current day",
+    )
+    if any(phrase in date_question for phrase in date_phrases):
+        now = datetime.now(ZoneInfo("Asia/Kolkata"))
+        answer = f"Today is {now.strftime('%A, %d %B %Y')} (India time, Asia/Kolkata)."
+        add_message("user", user_text)
+        add_message("assistant", answer)
+        return answer
+
     if not OPENAI_API_KEY:
         return (
             "ULTRON core is running, but GROQ_API_KEY is not configured. "

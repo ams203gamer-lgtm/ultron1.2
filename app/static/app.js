@@ -37,7 +37,7 @@ async function speak(text){
     const a=new Audio(u);ttsAudio=a;
     await new Promise(resolve=>{
       const finish=()=>{URL.revokeObjectURL(u);if(ttsAudio===a)ttsAudio=null;resolve()};
-      a.onended=finish;a.onerror=finish;
+      a.onended=finish;a.onpause=finish;a.onerror=finish;
       a.play().catch(finish);
     });
   }catch(_){}
@@ -76,6 +76,12 @@ $("imageFile").onchange=async e=>{const f=e.target.files[0];if(!f)return;addMess
 let awake=false, manualConsoleOpen=false, wakeRecognition=null, wakeActive=false, commandRecognition=null, restartWakeTimer=null, commandRestartTimer=null;
 function showManualConsole(){manualConsoleOpen=true;$ ("composerWrap").hidden=false;$ ("quickActions").hidden=false;$ ("chatlog").hidden=false;$ ("message").focus();}
 function hideManualConsole(){manualConsoleOpen=false;$ ("composerWrap").hidden=true;$ ("quickActions").hidden=true;$ ("chatlog").hidden=true;}
+function stopUltron(){
+  clearTimeout(commandRestartTimer);
+  clearTimeout(restartWakeTimer);
+  if(ttsAudio){try{ttsAudio.pause();ttsAudio.currentTime=0}catch(_){}}
+  setStandby();
+}
 function setStandby(){
   awake=false;
   if(commandRecognition){try{commandRecognition.stop()}catch(_){}}
@@ -115,7 +121,7 @@ function startVoiceCommand(){
     }
     if(!phrase)return;
     receivedCommand=true;
-    if(/ultron[\s,.-]*(go to sleep|sleep|stand by|standby)/i.test(phrase)){speak("Entering standby.");setStandby();return;}
+    if(/^(?:please\s+)?stop[\s,.-]*ultron[.! ]*$/i.test(phrase)||/^(?:please\s+)?ultron[\s,.-]*(?:stop|go to sleep|sleep|stand by|standby)[.! ]*$/i.test(phrase)){stopUltron();return;}
     $("wakeHint").textContent="I heard: “"+phrase+"”. Processing…";
     $("message").value=phrase;
     send().finally(()=>{
@@ -172,5 +178,5 @@ $("wakeOrb").addEventListener("click",()=>{
 $("listen").onclick=()=>{if(!ttsSpeaking)startVoiceCommand()};
 // Typed or spoken sleep command returns ULTRON to wake-word-only standby.
 const originalSend=send;
-send=async function(){const value=$("message").value.trim();if(/^ultron[\s,.-]*(go to sleep|sleep|stand by|standby)[.! ]*$/i.test(value)){ $("message").value="";addMessage(value,"user");addMessage("Entering standby. I will only listen for the wake phrase.");speak("Entering standby.");setStandby();return;}return originalSend()};
+send=async function(){const value=$("message").value.trim();if(/^(?:please\s+)?stop[\s,.-]*ultron[.! ]*$/i.test(value)||/^(?:please\s+)?ultron[\s,.-]*(?:stop|go to sleep|sleep|stand by|standby)[.! ]*$/i.test(value)){ $("message").value="";addMessage(value,"user");stopUltron();return;}return originalSend()};
 (async()=>{if(token()){try{await api("/api/status");setStatus("LISTENING FOR WAKE WORD")}catch(e){setStatus("TOKEN REQUIRED")}}else{setStatus("TOKEN REQUIRED");$("settingsPanel").hidden=false}beginWakeListening()})();

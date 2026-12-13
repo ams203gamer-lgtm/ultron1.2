@@ -28,6 +28,8 @@ function resumeListeningAfterSpeech(){
 async function speak(text){
   ttsSpeaking=true;
   pauseListeningForSpeech();
+  // Start a fresh one-shot listener during TTS so STOP ULTRON can interrupt.
+  if(awake&&!commandRecognition)setTimeout(startVoiceCommand,250);
   try{
     const r=await fetch("/api/speak",{method:"POST",headers:headers(),body:JSON.stringify({message:text})});
     if(!r.ok)throw new Error("Speech request failed");
@@ -118,8 +120,10 @@ function startVoiceCommand(){
       if(e.results[i].isFinal&&transcript)phrase=transcript;
     }
     if(!phrase)return;
+    if(/^(?:please\s+)?stop[\s,.-]*ultron[.! ]*$/i.test(phrase)||/^(?:please\s+)?ultron[\s,.-]*(?:stop|go to sleep|sleep|stand by|standby)[.! ]*$/i.test(phrase)){receivedCommand=true;stopUltron();return;}
+    // Ignore ULTRON's own voice and other speech during TTS; only stop is actionable.
+    if(ttsSpeaking)return;
     receivedCommand=true;
-    if(/^(?:please\s+)?stop[\s,.-]*ultron[.! ]*$/i.test(phrase)||/^(?:please\s+)?ultron[\s,.-]*(?:stop|go to sleep|sleep|stand by|standby)[.! ]*$/i.test(phrase)){stopUltron();return;}
     $("wakeHint").textContent="I heard: “"+phrase+"”. Processing…";
     $("message").value=phrase;
     send().finally(()=>{
@@ -132,7 +136,7 @@ function startVoiceCommand(){
   };
   r.onerror=e=>{
     if(commandRecognition===r)commandRecognition=null;
-    if(!awake||ttsSpeaking)return;
+    if(!awake)return;
     if(e.error==="not-allowed"||e.error==="service-not-allowed"){
       $("wakeHint").textContent="Microphone access is blocked. Allow microphone access for this site in Edge, then reload.";
       setStatus("MICROPHONE PERMISSION NEEDED");
@@ -144,9 +148,10 @@ function startVoiceCommand(){
   };
   r.onend=()=>{
     if(commandRecognition===r)commandRecognition=null;
-    if(awake&&!receivedCommand){
+    // Restart one-shot recognition during TTS as well, keeping interruption available.
+    if(awake&&(!receivedCommand||ttsSpeaking)){
       clearTimeout(commandRestartTimer);
-      commandRestartTimer=setTimeout(startVoiceCommand,600);
+      commandRestartTimer=setTimeout(startVoiceCommand,350);
     }
   };
   try{r.start()}catch(e){

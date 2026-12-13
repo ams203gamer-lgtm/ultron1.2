@@ -1,0 +1,83 @@
+import json
+import sqlite3
+import uuid
+from datetime import datetime, timezone, timedelta
+from .config import DB_PATH, app_allowlist
+
+def _connect():
+    db = sqlite3.connect(DB_PATH, timeout=10)
+    db.row_factory = sqlite3.Row
+    return db
+
+def _now():
+    return datetime.now(timezone.utc).isoformat()
+
+def _init():
+    with _connect() as db:
+        db.execute("""CREATE TABLE IF NOT EXISTS companion_commands (
+            id TEXT PRIMARY KEY,
+            action TEXT NOT NULL,
+            payload TEXT NOT NULL,
+            status TEXT NOT NULL,
+            message TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        )""")
+
+def enqueue_command(action: str, payload: dict):
+    _init()
+    if action == "open_app":
+        app = str(payload.get("app", "")).strip().lower()
+        if app not in app_allowlist():
+            raise ValueError("That application is not in the server APP_ALLOWLIST.")
+        payload = {"app": app}
+    elif action == "open_url":
+        payload = {"url": str(payload.get("url", "")).strip()}
+    else:
+        raise ValueError("Unsupported companion action.")
+    command_id = str(uuid.uuid4())
+    now = _now()
+    with _connect() as db:
+        db.execute(
+            "INSERT INTO companion_commands(id, action, payload, status, created_at, updated_at) VALUES(?,?,?,?,?,?)",
+            (command_id, action, json.dumps(payload), "queued", now, now)
+        )
+    return {"command_id": command_id, "status": "queued"}
+
+def claim_next_command():
+    _init()
+    with _connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        row = db.execute(
+            "SELECT id, action, payload FROM companion_commands WHERE status='queued' ORDER BY created_at LIMIT 1"
+        ).fetchone()
+        if row is None:
+            db.commit()
+            return None
+        now = _now()
+        db.execute(
+            "UPDATE companion_commands SET status='running', updated_at=? WHERE id=? AND status='queued'",
+            (now, row["id"])
+        )
+        db.commit()
+        return {"id": row["id"], "action": row["action"], "payload": json.loads(row["payload"])}
+
+def finish_command(command_id: str, status: str, message: str):
+    _init()
+    with _connect() as db:
+        cur = db.execute(
+            "UPDATE companion_commands SET status=?, message=?, updated_at=? WHERE id=? AND status='running'",
+            (status, message[:1000], _now(), command_id)
+        )
+        if cur.rowcount != 1:
+            return None
+    return read_command(command_id)
+
+def read_command(command_id: str):
+    _init()
+    with _connect() as db:
+        row = db.execute(
+            "SELECT id, action, status, message, created_at, updated_at FROM companion_commands WHERE id=?",
+            (command_id,)
+        ).fetchone()
+    return dict(row) if row else None

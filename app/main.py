@@ -14,6 +14,7 @@ from .actions import open_app, list_workspace, create_folder, rename_item, copy_
 from .research import search_web
 from .video import render_short
 from .youtube import upload_private
+from .companion import enqueue_command, claim_next_command, finish_command, read_command
 
 app = FastAPI(title="ULTRON AI", version="0.1.0")
 app.mount("/static", StaticFiles(directory=ROOT / "app" / "static"), name="static")
@@ -55,6 +56,15 @@ class VideoRequest(BaseModel):
 class SearchRequest(BaseModel):
     query: str = Field(min_length=2, max_length=500)
 
+class CompanionCommandRequest(BaseModel):
+    action: str
+    app: str | None = None
+    url: str | None = None
+
+class CompanionResultRequest(BaseModel):
+    status: str
+    message: str = ""
+
 class UploadRequest(BaseModel):
     video: str
     title: str = Field(min_length=1, max_length=100)
@@ -66,6 +76,62 @@ def status(x_ultron_token: str | None = Header(default=None)):
     authorize(x_ultron_token)
     return {"status": "online", "assistant": bool(OPENAI_API_KEY),
             "workspace": str(WORKSPACE), "video_engine": "FFmpeg"}
+
+@app.post("/api/companion/commands")
+def companion_enqueue(req: CompanionCommandRequest, x_ultron_token: str | None = Header(default=None)):
+    authorize(x_ultron_token)
+    try:
+        if req.action == "open_app":
+            if not req.app:
+                raise ValueError("An application name is required.")
+            return enqueue_command("open_app", {"app": req.app})
+        if req.action == "open_url":
+            if not req.url:
+                raise ValueError("A website URL is required.")
+            from urllib.parse import urlparse
+            import ipaddress
+            parsed = urlparse(req.url)
+            host = parsed.hostname or ""
+            if parsed.scheme not in ("http", "https") or not host or parsed.username or parsed.password:
+                raise ValueError("Use a valid http or https website URL without embedded credentials.")
+            if host.lower() == "localhost" or host.lower().endswith(".local"):
+                raise ValueError("Local and private network destinations are not allowed.")
+            try:
+                ipaddress.ip_address(host)
+                raise ValueError("Use a public website hostname, not a raw IP address.")
+            except ValueError as exc:
+                if str(exc) == "Use a public website hostname, not a raw IP address.":
+                    raise
+            if "." not in host:
+                raise ValueError("Enter a public website hostname.")
+            return enqueue_command("open_url", {"url": req.url})
+        raise ValueError("Allowed actions are open_app and open_url only.")
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+@app.get("/api/companion/commands/next")
+def companion_next(x_ultron_token: str | None = Header(default=None)):
+    authorize(x_ultron_token)
+    return {"command": claim_next_command()}
+
+@app.get("/api/companion/commands/{command_id}")
+def companion_command_status(command_id: str, x_ultron_token: str | None = Header(default=None)):
+    authorize(x_ultron_token)
+    result = read_command(command_id)
+    if result is None:
+        raise HTTPException(404, "Command not found.")
+    return result
+
+@app.post("/api/companion/commands/{command_id}/result")
+def companion_command_result(command_id: str, req: CompanionResultRequest,
+                             x_ultron_token: str | None = Header(default=None)):
+    authorize(x_ultron_token)
+    if req.status not in ("completed", "failed"):
+        raise HTTPException(400, "Result status must be completed or failed.")
+    result = finish_command(command_id, req.status, req.message[:1000])
+    if result is None:
+        raise HTTPException(404, "Command not found or no longer running.")
+    return result
 
 @app.post("/api/chat")
 def api_chat(req: ChatRequest, x_ultron_token: str | None = Header(default=None)):

@@ -58,7 +58,7 @@ $("send").onclick=send;$("message").addEventListener("keydown",e=>{if(e.key==="E
 document.querySelectorAll(".quick[data-command]").forEach(b=>b.onclick=()=>{$("message").value=b.dataset.command;$ ("message").focus()});
 $("attachBtn").onclick=()=>$ ("imageFile").click();$("cameraQuick").onclick=async()=>{try{const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"},audio:false});const v=document.createElement("video");v.autoplay=true;v.playsInline=true;v.srcObject=stream;await v.play();const body=addMessage("Camera active. Capturing an image…");await new Promise(r=>setTimeout(r,900));const c=document.createElement("canvas");c.width=v.videoWidth;c.height=v.videoHeight;c.getContext("2d").drawImage(v,0,0);stream.getTracks().forEach(t=>t.stop());const blob=await new Promise(r=>c.toBlob(r,"image/jpeg",.88));body.textContent="Analyzing camera image…";const f=new File([blob],"ultron-camera.jpg",{type:"image/jpeg"});const form=new FormData();form.append("file",f);const d=await api("/api/vision",{method:"POST",body:form});body.textContent=d.analysis}catch(e){addMessage("Camera/vision error: "+e.message)}};
 $("imageFile").onchange=async e=>{const f=e.target.files[0];if(!f)return;addMessage("Analyze attached image: "+f.name,"user");try{await analyzeImage(f)}catch(err){addMessage("Vision error: "+err.message)}e.target.value=""};
-let awake=false, manualConsoleOpen=false, wakeRecognition=null, wakeActive=false, commandRecognition=null, restartWakeTimer=null;
+let awake=false, manualConsoleOpen=false, wakeRecognition=null, wakeActive=false, commandRecognition=null, restartWakeTimer=null, commandRestartTimer=null;
 function showManualConsole(){manualConsoleOpen=true;$ ("composerWrap").hidden=false;$ ("quickActions").hidden=false;$ ("chatlog").hidden=false;$ ("message").focus();}
 function hideManualConsole(){manualConsoleOpen=false;$ ("composerWrap").hidden=true;$ ("quickActions").hidden=true;$ ("chatlog").hidden=true;}
 function setStandby(){
@@ -87,13 +87,53 @@ function activateUltron(){
 function startVoiceCommand(){
   if(ttsSpeaking||!awake)return;
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-  if(!SR){$("wakeHint").textContent="Wake word detected. Click the orb to type your command.";return}
+  if(!SR){$("wakeHint").textContent="Speech recognition is not supported in this browser. Click the orb to type.";return}
   if(commandRecognition)return;
-  const r=new SR();commandRecognition=r;r.lang="en-IN";r.continuous=false;r.interimResults=false;
-  r.onresult=e=>{const phrase=e.results[0][0].transcript.trim();if(!phrase)return;if(/ultron[\s,.-]*(go to sleep|sleep|stand by|standby)/i.test(phrase)){speak("Entering standby.");setStandby();return;}$("wakeHint").textContent="Processing your voice command…";$("message").value=phrase;send().finally(()=>{if(awake&&!ttsSpeaking){$("wakeHint").textContent="ULTRON is awake. Say another command, or say ULTRON go to sleep.";commandRecognition=null;startVoiceCommand();}})};
-  r.onerror=()=>{commandRecognition=null;if(awake&&!ttsSpeaking)$("wakeHint").textContent="Voice command not captured. Click the orb to type."};
-  r.onend=()=>{if(commandRecognition===r)commandRecognition=null};
-  try{r.start()}catch(_){commandRecognition=null}
+  const r=new SR();commandRecognition=r;r.lang="en-IN";r.continuous=false;r.interimResults=true;
+  let receivedCommand=false;
+  r.onstart=()=>{if(awake&&!ttsSpeaking)$("wakeHint").textContent="Listening for your command now. Speak clearly…"};
+  r.onresult=e=>{
+    let phrase="";
+    for(let i=e.resultIndex;i<e.results.length;i++){
+      const transcript=e.results[i][0].transcript.trim();
+      if(e.results[i].isFinal&&transcript)phrase=transcript;
+    }
+    if(!phrase)return;
+    receivedCommand=true;
+    if(/ultron[\\s,.-]*(go to sleep|sleep|stand by|standby)/i.test(phrase)){speak("Entering standby.");setStandby();return;}
+    $("wakeHint").textContent="I heard: “"+phrase+"”. Processing…";
+    $("message").value=phrase;
+    send().finally(()=>{
+      if(awake&&!ttsSpeaking){
+        commandRecognition=null;
+        $("wakeHint").textContent="ULTRON is awake. Speak another command.";
+        startVoiceCommand();
+      }
+    });
+  };
+  r.onerror=e=>{
+    if(commandRecognition===r)commandRecognition=null;
+    if(!awake||ttsSpeaking)return;
+    if(e.error==="not-allowed"||e.error==="service-not-allowed"){
+      $("wakeHint").textContent="Microphone access is blocked. Allow microphone access for this site in Edge, then reload.";
+      setStatus("MICROPHONE PERMISSION NEEDED");
+    }else if(e.error==="no-speech"){
+      $("wakeHint").textContent="I didn't hear anything. Listening again…";
+    }else{
+      $("wakeHint").textContent="Voice recognition error: "+e.error+". Retrying…";
+    }
+  };
+  r.onend=()=>{
+    if(commandRecognition===r)commandRecognition=null;
+    if(awake&&!ttsSpeaking&&!receivedCommand){
+      clearTimeout(commandRestartTimer);
+      commandRestartTimer=setTimeout(startVoiceCommand,600);
+    }
+  };
+  try{r.start()}catch(e){
+    if(commandRecognition===r)commandRecognition=null;
+    if(awake&&!ttsSpeaking)$("wakeHint").textContent="Could not start voice recognition. Click the orb to type, or press LISTEN to retry.";
+  }
 }
 function beginWakeListening(){
   if(ttsSpeaking)return;

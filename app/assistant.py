@@ -1,6 +1,7 @@
 from openai import OpenAI
 from datetime import datetime
 from zoneinfo import ZoneInfo
+import re
 from .config import OPENAI_API_KEY, OPENAI_MODEL, OPENAI_BASE_URL
 from .memory import recent_messages, add_message
 
@@ -14,31 +15,32 @@ preserve existing captions, punch-in zooms, flash transitions, whoosh effects, i
 contrast/saturation, and clear infographic-style visuals. Do not invent channel analytics
 or claim a video was uploaded unless confirmed.'''
 
+def _asks_about_date(text: str) -> bool:
+    normalized = re.sub(r"[^a-z0-9']+", " ", text.lower()).strip()
+    # Catch natural variants such as "what is date in India", "today's date",
+    # "what day", and "what is the weekday".
+    return bool(re.search(r"\b(date|day|weekday)\b", normalized))
+
 def chat(user_text: str) -> str:
     # Answer date/day questions from the server clock, not a language-model guess.
-    date_question = user_text.lower().strip()
+    date_question = user_text.strip().lower()
     history = recent_messages(6)
-    date_phrases = (
-        "today's date", "todays date", "what's the date", "what is the date",
-        "what date is it", "what date is today", "what day is today",
-        "what day is it", "what is today", "what's today", "current date",
-        "current day", "what is the day", "what is day", "which day",
-        "what day", "weekday", "day today",
-    )
-    is_date_question = any(phrase in date_question for phrase in date_phrases)
 
-    # Treat short location follow-ups (e.g. "in India") as part of the
-    # immediately preceding date/day exchange.
     last_user_message = next(
         (m["content"].lower() for m in reversed(history) if m["role"] == "user"),
         ""
     )
-    previous_was_date_question = any(
-        phrase in last_user_message
-        for phrase in date_phrases
-    )
+    previous_was_date_question = _asks_about_date(last_user_message)
+
+    # A short follow-up such as "day", "date", or "in India" belongs to
+    # the preceding date question rather than being sent to the language model.
+    date_followups = {
+        "day", "date", "weekday", "what day", "and day", "what about the day",
+        "in india", "india", "in india?", "and in india", "what day in india",
+    }
+    is_date_question = _asks_about_date(date_question)
     is_date_followup = (
-        date_question in ("in india", "india", "in india?", "and in india")
+        date_question.strip(" ?!.") in date_followups
         and previous_was_date_question
     )
 

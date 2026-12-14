@@ -108,6 +108,8 @@ while ($true) {
                         if (-not [IO.Path]::IsPathRooted($folderText) -or $folderText -match '(^|[\\/])\.\.([\\/]|$)') { throw "Invalid folder permission path." }
                         $resolved = (Resolve-Path -LiteralPath $folderText -ErrorAction Stop).Path
                         if (-not (Test-Path -LiteralPath $resolved -PathType Container)) { throw "Approved path is not a folder." }
+                        $canonicalRoot = [IO.Path]::GetFullPath($resolved)
+                        if ($canonicalRoot.TrimEnd('\\') -eq [IO.Path]::GetPathRoot($canonicalRoot).TrimEnd('\\')) { throw "Choose a specific folder, not an entire drive." }
                     }
                     $installed = Get-InstalledTools
                     foreach ($tool in $newTools) { if ($installed -notcontains ([string]$tool).ToLowerInvariant()) { throw "Tool is not detected on this PC: $tool" } }
@@ -128,7 +130,9 @@ while ($true) {
                     if (Test-Path -LiteralPath $path -PathType Container) { throw "A folder cannot be overwritten as a file." }
                     if ($existing -and (Get-Item -LiteralPath $path -Force).Length -gt 1048576) { throw "Files larger than 1 MB cannot be overwritten through this endpoint." }
                     $verb = if ($existing) { "overwrite" } else { "create" }
-                    $choice = Confirm-LocalAction "ULTRON file edit approval" "ULTRON wants to $verb this file:`r`n$path"
+                    $preview = [string]$command.payload.content
+                    if ($preview.Length -gt 700) { $preview = $preview.Substring(0,700) + "`r`n[preview truncated]" }
+                    $choice = Confirm-LocalAction "ULTRON file edit approval" "ULTRON wants to $verb this file:`r`n$path`r`n`r`nCONTENT PREVIEW:`r`n$preview"
                     if (-not $choice) { throw "You declined this file edit on Windows." }
                     $utf8 = New-Object System.Text.UTF8Encoding($false)
                     [IO.File]::WriteAllText($path, [string]$command.payload.content, $utf8)
@@ -143,7 +147,9 @@ while ($true) {
                     if (@($permissions.tools) -notcontains $map[$language][1]) { throw "Approve the $language tool in PC Access Setup first." }
                     if ((Get-Item -LiteralPath $path -Force).Length -gt 524288) { throw "Code files larger than 512 KB cannot be run through this endpoint." }
                     $exe = (Get-Command $map[$language][2] -ErrorAction Stop).Source
-                    $choice = Confirm-LocalAction "ULTRON code execution approval" "ULTRON wants to run this $language file:`r`n$path`r`n`r`nOnly approve code you trust."
+                    $codePreview = [IO.File]::ReadAllText($path)
+                    if ($codePreview.Length -gt 700) { $codePreview = $codePreview.Substring(0,700) + "`r`n[preview truncated]" }
+                    $choice = Confirm-LocalAction "ULTRON code execution approval" "ULTRON wants to run this $language file:`r`n$path`r`n`r`nCode runs with your Windows account permissions and may access other files or the network. Review it first.`r`n`r`nCODE PREVIEW:`r`n$codePreview"
                     if (-not $choice) { throw "You declined code execution on Windows." }
                     $psi = New-Object System.Diagnostics.ProcessStartInfo
                     $psi.FileName = $exe; $psi.Arguments = '"' + $path + '"'
@@ -226,7 +232,7 @@ while ($true) {
 
             $body = @{status=$resultStatus; message=$message} | ConvertTo-Json
             Invoke-RestMethod -Method Post -Uri "$server/api/companion/commands/$($command.id)/result" -Headers $headers -ContentType "application/json" -Body $body -TimeoutSec 20 | Out-Null
-            Write-Log "COMMAND $($command.id) $resultStatus $message"
+            Write-Log "COMMAND $($command.id) $resultStatus action=$($command.action)"
         }
     }
     catch {

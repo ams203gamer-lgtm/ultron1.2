@@ -124,7 +124,7 @@ def companion_next(x_ultron_token: str | None = Header(default=None)):
 @app.get("/api/companion/commands/{command_id}")
 def companion_command_status(command_id: str, x_ultron_token: str | None = Header(default=None)):
     authorize(x_ultron_token)
-    result = read_command(command_id)
+    result = read_command(command_id, consume=True)
     if result is None:
         raise HTTPException(404, "Command not found.")
     return result

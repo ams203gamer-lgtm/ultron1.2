@@ -9,6 +9,7 @@ from .memory import recent_messages, add_message
 from .coding import CODING_MODE_PROMPT
 from .self_healing import retry_transient
 from .youtube_growth import growth_context
+from .knowledge import knowledge_context
 
 
 SYSTEM_PROMPT = '''You are ULTRON, a capable personal AI assistant.
@@ -128,6 +129,8 @@ def chat(user_text: str) -> str:
             + CODING_MODE_PROMPT
             + "\n\n"
             + growth_context(user_text)
+            + "\n\n"
+            + knowledge_context(user_text)
         }
     ]
 

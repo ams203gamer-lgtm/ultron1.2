@@ -82,6 +82,8 @@ async function runCommand(raw){const first=raw.trim();
  return false}
 
 async function askAboutScreen(){
+  const question=window.prompt("What should ULTRON look for on your shared screen?","Explain what is on my screen and help me with it.");
+  if(question===null)return;
   if(!navigator.mediaDevices?.getDisplayMedia)throw new Error("Screen capture is not supported in this browser.");
   const stream=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:1},audio:false});
   try{
@@ -95,7 +97,7 @@ async function askAboutScreen(){
     if(!blob)throw new Error("Could not capture the selected screen.");
     const file=new File([blob],"ultron-screen.jpg",{type:"image/jpeg"});
     addMessage("Analyze the screen I selected.","user");
-    const form=new FormData();form.append("file",file);
+    const form=new FormData();form.append("file",file);form.append("question",question);
     const d=await api("/api/vision",{method:"POST",body:form});
     addMessage(d.analysis);
   }finally{stream.getTracks().forEach(track=>track.stop())}

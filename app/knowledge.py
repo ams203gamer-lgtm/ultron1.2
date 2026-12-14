@@ -54,13 +54,13 @@ def save_research(topic: str, results: list[dict]) -> dict:
     with _connect() as db:
         for item in results:
             url = _canonical_url(item.get("url", ""))
-            title = re.sub(r"\\s+", " ", str(item.get("title", ""))).strip()[:500]
-            snippet = re.sub(r"\\s+", " ", str(item.get("snippet", ""))).strip()[:4000]
+            title = re.sub(r"\s+", " ", str(item.get("title", ""))).strip()[:500]
+            snippet = re.sub(r"\s+", " ", str(item.get("snippet", ""))).strip()[:4000]
             if not url or not title or not snippet:
                 skipped += 1
                 continue
             domain = urlsplit(url).hostname or ""
-            digest = hashlib.sha256((title + "\\n" + snippet).encode("utf-8")).hexdigest()
+            digest = hashlib.sha256((title + "\n" + snippet).encode("utf-8")).hexdigest()
             existing = db.execute("SELECT id, content_hash FROM knowledge WHERE url=?", (url,)).fetchone()
             if existing:
                 db.execute("""
@@ -103,12 +103,12 @@ def knowledge_context(query: str, limit: int = 5) -> str:
     ]
     for i, r in enumerate(records, 1):
         lines.append(
-            f"{i}. {r['title']} | {r['domain']} | {r['url']}\\n"
-            f"Topic: {r['topic']} | last checked: {r['last_seen']}\\n"
+            f"{i}. {r['title']} | {r['domain']} | {r['url']}\n"
+            f"Topic: {r['topic']} | last checked: {r['last_seen']}\n"
             f"Search-result evidence: {r['snippet']}"
         )
     lines.append("Use this only when relevant. Cite the exact source URL in your answer; if evidence is insufficient or stale, say so.")
-    return "\\n\\n".join(lines)
+    return "\n\n".join(lines)
 
 
 def knowledge_stats() -> dict:

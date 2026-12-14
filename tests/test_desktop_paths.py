@@ -20,6 +20,14 @@ class WindowsPathValidationTests(unittest.TestCase):
         with self.assertRaises(HTTPException):
             _windows_path(r"E:\Projects\..\Secrets")
 
+    def test_rejects_dot_space_traversal(self):
+        with self.assertRaises(HTTPException):
+            _windows_path(r"E:\\Projects\\.. \\Secrets")
+
+    def test_rejects_alternate_data_stream(self):
+        with self.assertRaises(HTTPException):
+            _windows_path(r"E:\\Projects\\notes.txt:secret")
+
     def test_rejects_unc_path(self):
         with self.assertRaises(HTTPException):
             _windows_path(r"\\server\share\folder")

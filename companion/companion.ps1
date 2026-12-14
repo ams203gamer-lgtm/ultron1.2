@@ -97,7 +97,7 @@ while ($true) {
 
                 if ($command.action -eq "scan_environment") {
                     $installed = Get-InstalledTools
-                    $message = (@{installed_tools=$installed;folders=@($permissions.folders);approved_tools=@($permissions.tools)} | ConvertTo-Json -Compress)
+                    $message = (@{installed_tools=@($installed);folders=@($permissions.folders);approved_tools=@($permissions.tools)} | ConvertTo-Json -Compress)
                 }
                 elseif ($command.action -eq "configure_access") {
                     $newFolders = @($command.payload.folders)

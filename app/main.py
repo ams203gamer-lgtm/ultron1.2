@@ -66,7 +66,7 @@ class CompanionCommandRequest(BaseModel):
 
 class CompanionResultRequest(BaseModel):
     status: str
-    message: str = ""
+    message: str = Field(default="", max_length=500000)
 
 class UploadRequest(BaseModel):
     video: str
@@ -135,7 +135,7 @@ def companion_command_result(command_id: str, req: CompanionResultRequest,
     authorize(x_ultron_token)
     if req.status not in ("completed", "failed"):
         raise HTTPException(400, "Result status must be completed or failed.")
-    result = finish_command(command_id, req.status, req.message[:1000])
+    result = finish_command(command_id, req.status, req.message[:500000])
     if result is None:
         raise HTTPException(404, "Command not found or no longer running.")
     return result

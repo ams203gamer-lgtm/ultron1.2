@@ -14,10 +14,12 @@ from .actions import open_app, list_workspace, create_folder, rename_item, copy_
 from .research import search_web
 from .video import render_short
 from .youtube import upload_private
-from .companion import enqueue_command, claim_next_command, finish_command, read_command\nfrom .desktop import router as desktop_router
+from .companion import enqueue_command, claim_next_command, finish_command, read_command
+from .desktop import router as desktop_router
 
 app = FastAPI(title="ULTRON AI", version="0.1.0")
-app.mount("/static", StaticFiles(directory=ROOT / "app" / "static"), name="static")\napp.include_router(desktop_router)
+app.mount("/static", StaticFiles(directory=ROOT / "app" / "static"), name="static")
+app.include_router(desktop_router)
 
 @app.on_event("startup")
 def startup():

@@ -7,7 +7,7 @@ load_dotenv(ROOT / ".env")
 
 WORKSPACE = (ROOT / "workspace").resolve()
 WORKSPACE.mkdir(exist_ok=True)
-DB_PATH = ROOT / "ultron_memory.db"
+DB_PATH = Path(os.getenv("ULTRON_DB_PATH", str(ROOT / "ultron_memory.db"))).expanduser()
 TOKEN = os.getenv("ULTRON_TOKEN", "")
 
 # Groq is OpenAI-compatible, but text and vision use separate model settings.

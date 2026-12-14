@@ -137,7 +137,48 @@ $("saveDesktopAccess").onclick=async()=>{
   }catch(e){$("desktopSetupHint").textContent=e.message}
 };
 
-async function send(){const input=$("message");const msg=input.value.trim();if(!msg)return;input.value="";try{if(await runCommand(msg))return}catch(e){addMessage("Action error: "+e.message);return}addMessage(msg,"user");const typing=addMessage("PROCESSING…");typing.classList.add("typing");try{const d=await api("/api/chat",{method:"POST",body:JSON.stringify({message:msg})});typing.textContent=d.reply;typing.classList.remove("typing");speak(d.reply)}catch(e){typing.textContent="Error: "+e.message;typing.classList.remove("typing")}}
+
+async function submitLocalDesktopAction(endpoint,payload,label){
+  const hint=$("localActionHint");
+  hint.textContent=label+" — sending request to your Windows companion…";
+  try{
+    const queued=await api(endpoint,{method:"POST",body:JSON.stringify(payload)});
+    const result=await waitDesktopCommand(queued.command_id);
+    hint.textContent=label+" result received.";
+    return result;
+  }catch(error){
+    hint.textContent=error.message;
+    throw error;
+  }
+}
+$("readLocalFile").onclick=async()=>{
+  const path=$("localFilePath").value.trim();
+  if(!path){$("localActionHint").textContent="Enter a full Windows file path.";return}
+  try{
+    const content=await submitLocalDesktopAction("/api/desktop/file/read",{path},"Read file");
+    $("localFileContent").value=content;
+    addMessage("Read approved local file: "+path);
+  }catch(error){addMessage("File read failed: "+error.message)}
+};
+$("saveLocalFile").onclick=async()=>{
+  const path=$("localFilePath").value.trim();
+  if(!path){$("localActionHint").textContent="Enter a full Windows file path.";return}
+  if(!confirm("Send this file content to your Windows companion? A second confirmation will appear on Windows before it writes."))return;
+  try{
+    const result=await submitLocalDesktopAction("/api/desktop/file/write",{path,content:$("localFileContent").value},"Save file");
+    addMessage(result);
+  }catch(error){addMessage("File save failed: "+error.message)}
+};
+$("runLocalCode").onclick=async()=>{
+  const path=$("localFilePath").value.trim(),language=$("runLanguage").value;
+  if(!path){$("localActionHint").textContent="Enter the code file path first.";return}
+  if(!confirm("Ask your Windows companion to run this "+language+" file? Windows will ask you again before execution."))return;
+  try{
+    const result=await submitLocalDesktopAction("/api/desktop/code/run",{path,language},"Run "+language);
+    addMessage("Code execution result:\n"+result);
+  }catch(error){addMessage("Code execution failed: "+error.message)}
+};
+\nasync function send(){const input=$("message");const msg=input.value.trim();if(!msg)return;input.value="";try{if(await runCommand(msg))return}catch(e){addMessage("Action error: "+e.message);return}addMessage(msg,"user");const typing=addMessage("PROCESSING…");typing.classList.add("typing");try{const d=await api("/api/chat",{method:"POST",body:JSON.stringify({message:msg})});typing.textContent=d.reply;typing.classList.remove("typing");speak(d.reply)}catch(e){typing.textContent="Error: "+e.message;typing.classList.remove("typing")}}
 $("send").onclick=send;$("message").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send()} });
 document.querySelectorAll(".quick[data-command]").forEach(b=>b.onclick=()=>{$("message").value=b.dataset.command;$ ("message").focus()});
 $("attachBtn").onclick=()=>$ ("imageFile").click();$("cameraQuick").onclick=async()=>{try{const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"},audio:false});const v=document.createElement("video");v.autoplay=true;v.playsInline=true;v.srcObject=stream;await v.play();const body=addMessage("Camera active. Capturing an image…");await new Promise(r=>setTimeout(r,900));const c=document.createElement("canvas");c.width=v.videoWidth;c.height=v.videoHeight;c.getContext("2d").drawImage(v,0,0);stream.getTracks().forEach(t=>t.stop());const blob=await new Promise(r=>c.toBlob(r,"image/jpeg",.88));body.textContent="Analyzing camera image…";const f=new File([blob],"ultron-camera.jpg",{type:"image/jpeg"});const form=new FormData();form.append("file",f);const d=await api("/api/vision",{method:"POST",body:form});body.textContent=d.analysis}catch(e){addMessage("Camera/vision error: "+e.message)}};

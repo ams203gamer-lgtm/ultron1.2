@@ -71,6 +71,8 @@ async function runCommand(raw){const first=raw.trim();
   return true;
  }
  const space=first.indexOf(" ");const cmd=(space<0?first:first.slice(0,space)).toLowerCase();const arg=space<0?"":first.slice(space+1).trim();
+ if(cmd==="/learn"){if(!arg)throw Error("Usage: /learn topic to research and save");addMessage("Researching and saving knowledge: "+arg,"user");const d=await api("/api/research/learn",{method:"POST",body:JSON.stringify({query:arg,max_results:8})});const lines=(d.sources||[]).map((s,i)=>(i+1)+". "+(s.title||"Untitled")+"\\n"+s.url+"\\n"+(s.snippet||"")).join("\\n\\n");addMessage("ULTRON KNOWLEDGE EXPANSION\\nSaved: "+d.stored.saved+" | Updated: "+d.stored.updated+" | Skipped: "+d.stored.skipped+"\\n\\n"+lines+"\\n\\n"+d.note);return true}
+ if(cmd==="/knowledge"){const d=await api("/api/knowledge");addMessage("ULTRON KNOWLEDGE BASE\\nRecords: "+d.documents+"\\nLast research: "+(d.last_research_at||"Never")+"\\nTopics: "+(d.topics||[]).map(x=>x.topic+" ("+x.count+")").join(", "));return true}
  if(cmd==="/search"){if(!arg)throw Error("Usage: /search your search terms");addMessage("Searching the web for: "+arg,"user");await runSearch(arg);return true}
  if(cmd==="/open"){if(!arg)throw Error("Usage: /open notepad.exe");addMessage("Open app: "+arg,"user");const d=await api("/api/action/open-app",{method:"POST",body:JSON.stringify({app:arg})});addMessage(d.message||"App launch request completed.");return true}
  if(cmd==="/pcapproved"){if(!arg)throw Error("Usage: /pcapproved visual studio code");if(!confirm("Open this approved tool on your Windows PC?\\n"+arg))return true;const q=await api("/api/desktop/open-app",{method:"POST",body:JSON.stringify({app:arg})});addMessage(await waitDesktopCommand(q.command_id));return true}

@@ -15,11 +15,11 @@ $lastStatus = [DateTime]::MinValue
 
 $permissionsFile = Join-Path $root "permissions.json"
 $permissions = @{ folders=@(); tools=@() }
-if (Test-Path -LiteralPath $permissionsFile) { try { $permissions = Get-Content -LiteralPath $permissionsFile -Raw | ConvertFrom-Json -AsHashtable } catch { Write-Log "PERMISSIONS_FILE_INVALID" } }
+if (Test-Path -LiteralPath $permissionsFile) { try { $permissions = Get-Content -LiteralPath $permissionsFile -Raw | ConvertFrom-Json -AsHashtable } catch { $permissions = @{ folders=@(); tools=@() } } }
 $toolCandidates = @{
   "visual studio code"=@("$env:LOCALAPPDATA\Programs\Microsoft VS Code\Code.exe","$env:ProgramFiles\Microsoft VS Code\Code.exe")
   "vscode"=@("$env:LOCALAPPDATA\Programs\Microsoft VS Code\Code.exe","$env:ProgramFiles\Microsoft VS Code\Code.exe")
-  "notepad++"=@("$env:ProgramFiles\Notepad++\notepad++.exe","$env:ProgramFiles(x86)\Notepad++\notepad++.exe")
+  "notepad++"=@("$env:ProgramFiles\Notepad++\notepad++.exe","${env:ProgramFiles(x86)}\Notepad++\notepad++.exe")
   "pycharm"=@("$env:ProgramFiles\JetBrains\PyCharm*\bin\pycharm64.exe")
   "intellij idea"=@("$env:ProgramFiles\JetBrains\IntelliJ IDEA*\bin\idea64.exe")
   "visual studio"=@("$env:ProgramFiles\Microsoft Visual Studio\*\*\Common7\IDE\devenv.exe")

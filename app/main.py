@@ -109,8 +109,6 @@ def companion_enqueue(req: CompanionCommandRequest, x_ultron_token: str | None =
         if req.action == "open_vscode":
             workspace = Path(r"E:\downloads\test")
             shortcut = Path(r"C:\Users\HLCC\OneDrive\Desktop\Visual Studio Code.lnk")
-            if not workspace.is_dir():
-                raise ValueError("The authorized workspace E:\\downloads\\test does not exist on the Windows laptop.")
             return enqueue_command("open_vscode", {"workspace": str(workspace), "shortcut": str(shortcut)})
         raise ValueError("Allowed actions are open_app, open_url, and open_vscode only.")
     except ValueError as e:

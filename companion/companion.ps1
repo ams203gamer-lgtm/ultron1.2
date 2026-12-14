@@ -46,7 +46,7 @@ function Write-Log([string]$message) {
 }
 
 function Get-ScopedPath([string]$candidate, [bool]$mustExist) {
-    if ([string]::IsNullOrWhiteSpace($candidate) -or $candidate -match '(^|[\\/])\.\.([\\/]|$)') { throw "Invalid local path." }
+    if ([string]::IsNullOrWhiteSpace($candidate) -or $candidate -match '(^|[\\/])\.{1,2}[ .]*([\\/]|$)' -or $candidate -match '^[A-Za-z]:\\[^:]*:') { throw "Invalid local path." }
     $full = [IO.Path]::GetFullPath($candidate)
     $matchedRoot = $null
     foreach ($rootPath in @($permissions.folders)) {
@@ -54,6 +54,8 @@ function Get-ScopedPath([string]$candidate, [bool]$mustExist) {
         if ($full.Equals($rootFull, [StringComparison]::OrdinalIgnoreCase) -or $full.StartsWith($rootFull + '\', [StringComparison]::OrdinalIgnoreCase)) { $matchedRoot = $rootFull; break }
     }
     if (-not $matchedRoot) { throw "This path is outside ULTRON's approved folders." }
+    $finalEntry = Get-Item -LiteralPath $full -Force -ErrorAction SilentlyContinue
+    if ($finalEntry -and (($finalEntry.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0)) { throw "Symbolic links and reparse points are not permitted in approved file paths." }
     $probe = $full
     if (-not $mustExist -and -not (Test-Path -LiteralPath $probe)) {
         $probe = Split-Path -Parent $full

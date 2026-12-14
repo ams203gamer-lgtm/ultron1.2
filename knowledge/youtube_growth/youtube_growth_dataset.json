@@ -1,0 +1,155 @@
+{
+  "dataset_version": "1.0",
+  "last_reviewed": "2026-12-14",
+  "purpose": "Evidence-based YouTube growth and monetization playbook for ULTRON. This is a strategy knowledge base, not model fine-tuning.",
+  "market": "Global, with India YPP thresholds included",
+  "monetization_thresholds": {
+    "expanded_ypp": {
+      "subscribers": 500,
+      "recent_public_uploads": 3,
+      "recent_upload_window_days": 90,
+      "alternative_1": {
+        "qualified_public_watch_hours": 3000,
+        "window_days": 365
+      },
+      "alternative_2": {
+        "qualified_shorts_views": 3000000,
+        "window_days": 90
+      },
+      "features_note": "Earlier access to selected fan-funding and shopping features; not the full ads revenue threshold.",
+      "source": "https://support.google.com/youtube/answer/13429240"
+    },
+    "ads_revenue_sharing": {
+      "subscribers": 1000,
+      "alternative_1": {
+        "qualified_public_watch_hours": 4000,
+        "window_days": 365
+      },
+      "alternative_2": {
+        "qualified_shorts_views": 10000000,
+        "window_days": 90
+      },
+      "features_note": "Watch-page ads, Shorts Feed ads and YouTube Premium revenue, subject to review and feature eligibility.",
+      "source": "https://support.google.com/youtube/answer/72851"
+    },
+    "important_rules": [
+      "Shorts Feed watch time does not count toward the 4,000 public watch-hour route.",
+      "Views or watch time from ad campaigns do not count toward YPP eligibility thresholds.",
+      "The channel must satisfy monetization policies and pass YouTube review; reaching numeric thresholds does not guarantee acceptance.",
+      "India is listed among countries where the expanded YPP is available; verify current availability in YouTube Studio."
+    ]
+  },
+  "channel_case_studies": [
+    {
+      "channel": "Zoeunlimited",
+      "format": "Shorts-led entertainment/personality",
+      "documented_result": "YouTube reported growth from 1 million to 2 million subscribers in two weeks; one Short reportedly generated over 1.5 million subscribers.",
+      "transferable_lessons": [
+        "Strong curiosity gap",
+        "A clear premise viewers understand immediately",
+        "A compelling reason to subscribe after the payoff"
+      ],
+      "caveat": "This is an exceptional creator case, not a normal forecast and not evidence of time-to-monetization.",
+      "source": "https://blog.youtube/creator-and-artist-stories/road-to-2-million-with-zoeunlimited/"
+    },
+    {
+      "channel": "Peet Montzingo",
+      "format": "Personality-led entertainment Shorts",
+      "documented_result": "Featured by YouTube as a major Shorts creator; YouTube profile cited 18.4 million subscribers in March 2024.",
+      "transferable_lessons": [
+        "Distinct on-camera/personality identity",
+        "Repeatable premise with fresh story substance",
+        "Build a recognizable community"
+      ],
+      "caveat": "Subscriber scale is not a beginner growth benchmark.",
+      "source": "https://blog.youtube/creator-and-artist-stories/shorts-revenue-share-peet-montzingo-kat-buno/"
+    },
+    {
+      "channel": "Kat Buno",
+      "format": "Entertainment-driven Shorts",
+      "documented_result": "Featured by YouTube as a successful Shorts creator; YouTube profile cited 9.9 million subscribers in March 2024.",
+      "transferable_lessons": [
+        "Consistent audience promise",
+        "Personality and recognizable delivery",
+        "Build community, not only view counts"
+      ],
+      "caveat": "The source does not establish a guaranteed monetization timeline.",
+      "source": "https://blog.youtube/creator-and-artist-stories/shorts-revenue-share-peet-montzingo-kat-buno/"
+    },
+    {
+      "channel": "Susy Mouriz",
+      "format": "Short-form personality/entertainment",
+      "documented_result": "YouTube reported she began posting Shorts in June 2021, reached 7.7 million subscribers in 2022 and 10 million by early 2023.",
+      "transferable_lessons": [
+        "Consistency",
+        "Distinct personal identity",
+        "Community connection"
+      ],
+      "caveat": "A high-growth outlier; do not project this timeline onto a new channel.",
+      "source": "https://blog.youtube/creator-and-artist-stories/6-creators-reach-10-million-subscribers/"
+    },
+    {
+      "channel": "It's Meissie",
+      "format": "Relatable comedy/product-review Shorts",
+      "documented_result": "YouTube reported growth to over 10 million subscribers in about two years after starting with Shorts.",
+      "transferable_lessons": [
+        "A clear repeatable content promise",
+        "Relatable, entertaining product storytelling",
+        "Use Shorts to build an audience, then expand formats"
+      ],
+      "caveat": "A documented creator story, not a causal benchmark for new channels.",
+      "source": "https://blog.youtube/inside-youtube/shorts-revenue-sharing-update/"
+    }
+  ],
+  "strategy_evidence": [
+    {
+      "finding": "The first second matters: make the viewer understand the premise and reason to keep watching immediately.",
+      "confidence": "high; creator interview and platform editorial",
+      "source": "https://blog.youtube/creator-and-artist-stories/youtube-shorts-deep-dive/"
+    },
+    {
+      "finding": "Shorts can introduce viewers to a creator, while related videos and long-form content can deepen the relationship. Shorts-only viewers may not automatically convert to long-form viewers.",
+      "confidence": "high; YouTube Creator Insider guidance",
+      "source": "https://blog.youtube/creator-and-artist-stories/youtube-related-videos-traffic-guide/"
+    },
+    {
+      "finding": "Use a clear niche and recognizable identity, but keep testing fresh concepts. Consistency means a reliable audience promise, not duplicate scripts.",
+      "confidence": "medium-high; YouTube creator guidance",
+      "source": "https://blog.youtube/creator-and-artist-stories/11-tips-from-youtubes-fastest-growing-creator/"
+    },
+    {
+      "finding": "An 18,000-channel third-party study found niche-specific differences in Shorts/long-form mix; its findings are correlational and should be treated as hypotheses, not universal rules.",
+      "confidence": "medium; third-party observational study",
+      "source": "https://air.io/en/audience-growth/do-youtube-shorts-help-your-long-form-videos-grow-data-from-18000-channels"
+    },
+    {
+      "finding": "In that study, education, business, food and fitness channels often benefited from a mixed format; science/tech and gaming results leaned more toward long-form. Test against the channel's own analytics.",
+      "confidence": "medium; third-party observational study",
+      "source": "https://air.io/en/audience-growth/do-youtube-shorts-help-your-long-form-videos-grow-data-from-18000-channels"
+    }
+  ],
+  "policy_guardrails": [
+    "Do not mass-produce near-identical videos or use generic templates with minimal variation.",
+    "Each upload needs original value: original research, explanation, commentary, storytelling, demonstration, or a distinct creative perspective.",
+    "Do not download and lightly edit other creators' clips, compilations, scripts, or narration.",
+    "AI assistance is allowed, but AI-generated content must still be original and valuable. Disclose realistic altered or synthetic content when YouTube requires it.",
+    "Avoid presenting AI personas as real professionals giving medical, legal, financial, or political advice.",
+    "Check current YouTube policies before publishing because policy and eligibility requirements can change."
+  ],
+  "recommended_experiment": {
+    "duration_days": 30,
+    "goal": "Find repeatable audience demand and improve retention; not promise monetization in 30 days.",
+    "workflow": [
+      "Choose one audience and one specific promise for the channel.",
+      "Research 3 to 5 subtopics and write 20 distinct video ideas before production.",
+      "Publish a sustainable cadence, for example 4 to 7 Shorts weekly if quality can be maintained.",
+      "Test different opening hooks and story structures without recycling the same script.",
+      "Review viewed-versus-swiped-away, average view duration, percentage viewed, replays, subscribers per 1,000 views, comments, and returning viewers.",
+      "Make follow-up videos from topics that outperform the channel's own median.",
+      "Add a related long-form video when the topic supports deeper watch time; link it from relevant Shorts.",
+      "Review copyright, originality, and advertiser suitability before every upload."
+    ],
+    "decision_rule": "Compare each video with the channel's own recent median and audience retention, not with viral outliers or another channel's raw views."
+  },
+  "source_quality_note": "Official YouTube Help and YouTube Blog sources are prioritized for rules and creator guidance. Third-party channel studies are observational, may use limited samples, and are not official YouTube data. Creator case studies are selected success stories and have survivorship bias."
+}

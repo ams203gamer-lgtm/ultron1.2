@@ -52,6 +52,30 @@
     <input id="approvedTools" placeholder="visual studio code, python, node">
     <div class="settings-row"><button id="saveDesktopAccess" type="button">SAVE PERMISSIONS ON WINDOWS</button></div>
     <div id="desktopSetupHint" class="settings-hint">File edits and code execution require separate approval.</div>
+    <div class="divider"></div>
+    <h3>APPROVED LOCAL FILES & CODE</h3>
+    <p>These actions are restricted to the folders above. Every save and run also asks for approval in a Windows dialog on your PC.</p>
+    <label for="localFilePath">Full Windows file path</label>
+    <input id="localFilePath" placeholder="E:\\Projects\\MyApp\\main.py">
+    <div class="settings-row">
+      <button class="quick" id="readLocalFile" type="button">READ FILE</button>
+    </div>
+    <label for="localFileContent">File content (save requires Windows confirmation)</label>
+    <textarea id="localFileContent" rows="6" placeholder="File contents appear here. Edit carefully before saving."></textarea>
+    <div class="settings-row">
+      <button class="quick" id="saveLocalFile" type="button">SAVE FILE — WINDOWS APPROVAL</button>
+    </div>
+    <label for="runLanguage">Code language</label>
+    <select id="runLanguage">
+      <option value="python">Python (.py)</option>
+      <option value="javascript">JavaScript / Node (.js)</option>
+      <option value="java">Java (.java)</option>
+      <option value="rust">Rust (.rs)</option>
+    </select>
+    <div class="settings-row">
+      <button class="quick" id="runLocalCode" type="button">RUN CODE — WINDOWS APPROVAL</button>
+    </div>
+    <div id="localActionHint" class="settings-hint">No local file action requested.</div>
   </section>
   <footer><span>ULTRON AI <b>•</b> HUMAN CONTROL ENABLED</span><span>NEURAL INTERFACE <i class="footer-dot"></i></span></footer>
 </main>

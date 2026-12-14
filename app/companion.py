@@ -33,6 +33,14 @@ def enqueue_command(action: str, payload: dict):
         payload = {"app": app}
     elif action == "open_url":
         payload = {"url": str(payload.get("url", "")).strip()}
+    elif action == "open_vscode":
+        workspace = str(payload.get("workspace", "")).strip()
+        shortcut = str(payload.get("shortcut", "")).strip()
+        if workspace.lower() != r"e:\downloads\test".lower():
+            raise ValueError("VS Code workspace is not authorized.")
+        if shortcut.lower() != r"c:\users\hlcc\onedrive\desktop\visual studio code.lnk".lower():
+            raise ValueError("VS Code shortcut does not match the configured shortcut.")
+        payload = {"workspace": workspace, "shortcut": shortcut}
     else:
         raise ValueError("Unsupported companion action.")
     command_id = str(uuid.uuid4())

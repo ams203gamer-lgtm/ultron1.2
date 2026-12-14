@@ -105,11 +105,14 @@ def finish_command(command_id: str, status: str, message: str):
             return None
     return read_command(command_id)
 
-def read_command(command_id: str):
+def read_command(command_id: str, consume: bool = False):
     _init()
     with _connect() as db:
         row = db.execute(
             "SELECT id, action, status, message, created_at, updated_at FROM companion_commands WHERE id=?",
             (command_id,)
         ).fetchone()
+        if row and consume and row["action"] == "read_approved_file":
+            # Deliver local file contents once, then erase the stored result from the queue.
+            db.execute("UPDATE companion_commands SET message='' WHERE id=?", (command_id,))
     return dict(row) if row else None

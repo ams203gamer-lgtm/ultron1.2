@@ -100,7 +100,7 @@ def run_approved_code(req: CodeRun, x_ultron_token: str | None = Header(default=
 @router.get("/command/{command_id}")
 def command_status(command_id: str, x_ultron_token: str | None = Header(default=None)):
     _auth(x_ultron_token)
-    result = read_command(command_id)
+    result = read_command(command_id, consume=True)
     if result is None:
         raise HTTPException(404, "Command not found.")
     return result

@@ -16,7 +16,7 @@ from .video import render_short
 from .youtube import upload_private
 from .companion import enqueue_command, claim_next_command, finish_command, read_command
 from .desktop import router as desktop_router
-from .self_healing import health_report
+from .self_healing import health_report, retry_transient
 
 app = FastAPI(title="ULTRON AI", version="0.1.0")
 app.mount("/static", StaticFiles(directory=ROOT / "app" / "static"), name="static")
@@ -267,14 +267,14 @@ async def api_vision(file: UploadFile = File(...),
     encoded = base64.b64encode(data).decode("ascii")
     client = OpenAI(api_key=OPENAI_API_KEY, base_url="https://api.groq.com/openai/v1")
     try:
-        response = client.chat.completions.create(
+        response = retry_transient(lambda: client.chat.completions.create(
             model=GROQ_VISION_MODEL,
             messages=[{"role": "user", "content": [
                 {"type": "text", "text": question[:2000]},
                 {"type": "image_url", "image_url": {"url": f"data:{mime};base64,{encoded}"}}
             ]}],
             max_completion_tokens=1024
-        )
+        ))
         analysis = response.choices[0].message.content or "I could not analyze this image."
         return {"analysis": analysis}
     except Exception as exc:

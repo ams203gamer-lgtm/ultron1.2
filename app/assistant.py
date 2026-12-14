@@ -8,6 +8,7 @@ from .config import OPENAI_API_KEY, OPENAI_MODEL, OPENAI_BASE_URL
 from .memory import recent_messages, add_message
 from .coding import CODING_MODE_PROMPT
 from .self_healing import retry_transient
+from .youtube_growth import growth_context
 
 
 SYSTEM_PROMPT = '''You are ULTRON, a capable personal AI assistant.
@@ -125,6 +126,8 @@ def chat(user_text: str) -> str:
             "content": SYSTEM_PROMPT
             + "\n\n"
             + CODING_MODE_PROMPT
+            + "\n\n"
+            + growth_context(user_text)
         }
     ]
 

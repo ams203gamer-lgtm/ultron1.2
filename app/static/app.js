@@ -73,14 +73,47 @@ async function runCommand(raw){const first=raw.trim();
  const space=first.indexOf(" ");const cmd=(space<0?first:first.slice(0,space)).toLowerCase();const arg=space<0?"":first.slice(space+1).trim();
  if(cmd==="/search"){if(!arg)throw Error("Usage: /search your search terms");addMessage("Searching the web for: "+arg,"user");await runSearch(arg);return true}
  if(cmd==="/open"){if(!arg)throw Error("Usage: /open notepad.exe");addMessage("Open app: "+arg,"user");const d=await api("/api/action/open-app",{method:"POST",body:JSON.stringify({app:arg})});addMessage(d.message||"App launch request completed.");return true}
- if(cmd==="/pcopen"){if(!arg)throw Error("Usage: /pcopen notepad.exe");if(!confirm("Allow ULTRON to open "+arg+" on your paired Windows laptop?"))return true;addMessage("Requesting Windows app launch: "+arg,"user");const d=await api("/api/companion/commands",{method:"POST",body:JSON.stringify({action:"open_app",app:arg})});addMessage("Windows command queued. Waiting for your companion…");await waitForCompanionCommand(d.command_id);return true}
+ if(cmd==="/pcapproved"){if(!arg)throw Error("Usage: /pcapproved visual studio code");if(!confirm("Open this approved tool on your Windows PC?\\n"+arg))return true;const q=await api("/api/desktop/open-app",{method:"POST",body:JSON.stringify({app:arg})});addMessage(await waitDesktopCommand(q.command_id));return true}\n if(cmd==="/pcopen"){if(!arg)throw Error("Usage: /pcopen notepad.exe");if(!confirm("Allow ULTRON to open "+arg+" on your paired Windows laptop?"))return true;addMessage("Requesting Windows app launch: "+arg,"user");const d=await api("/api/companion/commands",{method:"POST",body:JSON.stringify({action:"open_app",app:arg})});addMessage("Windows command queued. Waiting for your companion…");await waitForCompanionCommand(d.command_id);return true}
  if(cmd==="/pcvscode"){if(!confirm("Open Visual Studio Code with the authorized folder E:\\downloads\\test?"))return true;addMessage("Requesting VS Code on Windows: E:\\downloads\\test","user");const d=await api("/api/companion/commands",{method:"POST",body:JSON.stringify({action:"open_vscode"})});addMessage("VS Code command queued. Waiting for your companion…");await waitForCompanionCommand(d.command_id);return true}
  if(cmd==="/pcurl"){if(!arg)throw Error("Usage: /pcurl https://example.com");if(!confirm("Open this website on your paired Windows laptop?\\n"+arg))return true;addMessage("Requesting website open on Windows: "+arg,"user");const d=await api("/api/companion/commands",{method:"POST",body:JSON.stringify({action:"open_url",url:arg})});addMessage("Windows command queued. Waiting for your companion…");await waitForCompanionCommand(d.command_id);return true}
  if(cmd==="/files"){const d=await api("/api/files");addMessage("Workspace files:\n"+JSON.stringify(d.items,null,2));return true}
  if(cmd==="/short"){const parts=arg.split("|").map(x=>x.trim());if(!parts[0]||!parts[1])throw Error("Usage: /short videos/source.mp4 | exports/short.mp4 | optional-captions.srt");const d=await api("/api/video/short",{method:"POST",body:JSON.stringify({input:parts[0],output:parts[1],captions:parts[2]||null})});addMessage("Video render result:\n"+JSON.stringify(d,null,2));return true}
  return false}
 async function analyzeImage(file){if(!file)throw Error("Choose an image first.");const form=new FormData();form.append("file",file);const d=await api("/api/vision",{method:"POST",body:form});addMessage("Image analysis:\n"+d.analysis);}
-async function send(){const input=$("message");const msg=input.value.trim();if(!msg)return;input.value="";try{if(await runCommand(msg))return}catch(e){addMessage("Action error: "+e.message);return}addMessage(msg,"user");const typing=addMessage("PROCESSING…");typing.classList.add("typing");try{const d=await api("/api/chat",{method:"POST",body:JSON.stringify({message:msg})});typing.textContent=d.reply;typing.classList.remove("typing");speak(d.reply)}catch(e){typing.textContent="Error: "+e.message;typing.classList.remove("typing")}}
+
+async function waitDesktopCommand(id){
+  for(let i=0;i<30;i++){
+    await new Promise(resolve=>setTimeout(resolve,1500));
+    const d=await api("/api/desktop/command/"+encodeURIComponent(id));
+    if(d.status==="completed")return d.message||"Completed.";
+    if(d.status==="failed")throw new Error(d.message||"Windows companion action failed.");
+  }
+  throw new Error("Still waiting for Windows companion. Make sure it is running.");
+}
+$("desktopSetupBtn").onclick=()=>{$("desktopSetup").hidden=!$("desktopSetup").hidden};
+$("closeDesktopSetup").onclick=()=>{$("desktopSetup").hidden=true};
+$("scanTools").onclick=async()=>{
+  $("desktopSetupHint").textContent="Scanning your Windows PC…";
+  try{
+    const queued=await api("/api/desktop/scan",{method:"POST",body:JSON.stringify({})});
+    const raw=await waitDesktopCommand(queued.command_id);
+    const data=JSON.parse(raw);
+    $("detectedTools").textContent="Detected: "+(data.installed_tools||[]).join(", ")+(data.approved_tools?.length?" | Already approved: "+data.approved_tools.join(", "):"");
+    $("approvedTools").value=(data.installed_tools||[]).join(", ");
+    if(data.folders?.length)$("approvedFolders").value=data.folders.join("\n");
+    $("desktopSetupHint").textContent="Review the detected tools, choose what ULTRON may use, and save.";
+  }catch(e){$("desktopSetupHint").textContent=e.message}
+};
+$("saveDesktopAccess").onclick=async()=>{
+  const folders=$("approvedFolders").value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+  const tools=$("approvedTools").value.split(",").map(x=>x.trim().toLowerCase()).filter(Boolean);
+  $("desktopSetupHint").textContent="Sending permissions to your Windows companion…";
+  try{
+    const queued=await api("/api/desktop/access",{method:"POST",body:JSON.stringify({folders,tools})});
+    $("desktopSetupHint").textContent=await waitDesktopCommand(queued.command_id);
+  }catch(e){$("desktopSetupHint").textContent=e.message}
+};
+\nasync function send(){const input=$("message");const msg=input.value.trim();if(!msg)return;input.value="";try{if(await runCommand(msg))return}catch(e){addMessage("Action error: "+e.message);return}addMessage(msg,"user");const typing=addMessage("PROCESSING…");typing.classList.add("typing");try{const d=await api("/api/chat",{method:"POST",body:JSON.stringify({message:msg})});typing.textContent=d.reply;typing.classList.remove("typing");speak(d.reply)}catch(e){typing.textContent="Error: "+e.message;typing.classList.remove("typing")}}
 $("send").onclick=send;$("message").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send()} });
 document.querySelectorAll(".quick[data-command]").forEach(b=>b.onclick=()=>{$("message").value=b.dataset.command;$ ("message").focus()});
 $("attachBtn").onclick=()=>$ ("imageFile").click();$("cameraQuick").onclick=async()=>{try{const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"},audio:false});const v=document.createElement("video");v.autoplay=true;v.playsInline=true;v.srcObject=stream;await v.play();const body=addMessage("Camera active. Capturing an image…");await new Promise(r=>setTimeout(r,900));const c=document.createElement("canvas");c.width=v.videoWidth;c.height=v.videoHeight;c.getContext("2d").drawImage(v,0,0);stream.getTracks().forEach(t=>t.stop());const blob=await new Promise(r=>c.toBlob(r,"image/jpeg",.88));body.textContent="Analyzing camera image…";const f=new File([blob],"ultron-camera.jpg",{type:"image/jpeg"});const form=new FormData();form.append("file",f);const d=await api("/api/vision",{method:"POST",body:form});body.textContent=d.analysis}catch(e){addMessage("Camera/vision error: "+e.message)}};

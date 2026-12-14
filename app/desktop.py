@@ -43,7 +43,7 @@ class CodeRun(BaseModel):
 def _windows_path(raw: str) -> str:
     value = raw.strip()
     p = PureWindowsPath(value)
-    if (not re.match(r"^[A-Za-z]:\\", value) or not p.is_absolute()
+    if (not re.match(r"^[A-Za-z]:\\", value) or len(p.parts) < 2 or not p.is_absolute()
             or ".." in p.parts or "\x00" in value):
         raise HTTPException(400, "Use an absolute Windows path without '..'.")
     return str(p)

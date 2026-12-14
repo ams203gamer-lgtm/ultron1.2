@@ -119,7 +119,7 @@ while ($true) {
                 elseif ($command.action -eq "read_approved_file") {
                     $path = Get-ScopedPath ([string]$command.payload.path) $true
                     $info = Get-Item -LiteralPath $path -Force
-                    if ($info.Length -gt 1048576) { throw "Files larger than 1 MB cannot be read through this endpoint." }
+                    if ($info.Length -gt 262144) { throw "Files larger than 256 KB cannot be read through this endpoint." }
                     $message = [IO.File]::ReadAllText($path)
                 }
                 elseif ($command.action -eq "write_approved_file") {
@@ -152,8 +152,10 @@ while ($true) {
                     $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
                     $proc = New-Object System.Diagnostics.Process; $proc.StartInfo = $psi
                     [void]$proc.Start()
+                    $stdoutTask = $proc.StandardOutput.ReadToEndAsync()
+                    $stderrTask = $proc.StandardError.ReadToEndAsync()
                     if (-not $proc.WaitForExit(15000)) { $proc.Kill(); throw "Code execution timed out after 15 seconds." }
-                    $stdout = $proc.StandardOutput.ReadToEnd(); $stderr = $proc.StandardError.ReadToEnd()
+                    $stdout = $stdoutTask.Result; $stderr = $stderrTask.Result
                     $message = "Exit code: $($proc.ExitCode)`r`nOUTPUT:`r`n$stdout`r`nERROR:`r`n$stderr"
                     if ($message.Length -gt 900) { $message = $message.Substring(0,900) }
                 }

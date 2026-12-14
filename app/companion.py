@@ -99,7 +99,7 @@ def finish_command(command_id: str, status: str, message: str):
     with _connect() as db:
         cur = db.execute(
             "UPDATE companion_commands SET status=?, message=?, updated_at=? WHERE id=? AND status='running'",
-            (status, message[:1000], _now(), command_id)
+            (status, message[:500000], _now(), command_id)
         )
         if cur.rowcount != 1:
             return None

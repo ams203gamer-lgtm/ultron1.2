@@ -34,3 +34,11 @@
 @keyframes coreAwake{from{filter:brightness(1);box-shadow:inset 0 0 24px #ff829455,0 0 30px #ff2948,0 0 90px #ff294877}to{filter:brightness(1.45);box-shadow:inset 0 0 35px #fff8,0 0 48px #ff2948,0 0 145px #ff2948}}
 @media(max-width:700px){.hero{min-height:490px}.helmet-wrap{height:300px;margin-top:8px}.reactor-scene{height:300px}.reactor-core{width:136px;height:136px}.core-aperture{inset:24px}.ring-back{width:230px;height:230px}.ring-front{width:198px;height:198px}.reactor-sweep{width:255px;height:255px}.halo-outer{width:280px;height:280px}.reactor-readout{font-size:6px;letter-spacing:1px}.readout-left{left:0}.readout-right{right:0}}
 @media(prefers-reduced-motion:reduce){.reactor-core,.ring-back,.ring-front,.reactor-sweep,.wake-orb.is-listening,.wake-orb.is-awake{animation:none!important}}
+
+
+.settings label{display:block;margin:12px 0 6px;color:#ff9aa7;font:10px/1.5 Consolas,monospace;letter-spacing:1px;text-transform:uppercase}
+.settings textarea{width:100%;resize:vertical;min-height:72px;background:#09090d;border:1px solid #4b2029;border-radius:8px;color:#f3e9eb;padding:10px;font:12px/1.5 Consolas,monospace;outline:none}
+.settings textarea:focus,.settings input:focus{border-color:#ff405b;box-shadow:0 0 0 2px #ff304822}
+#desktopSetup{position:relative;margin:18px auto 0;width:min(680px,calc(100% - 28px));background:#0b090d;border:1px solid #632532;border-radius:12px;padding:18px;box-shadow:0 0 35px #ff173018}
+#desktopSetup .settings-row{margin-top:12px}
+#desktopSetup button{cursor:pointer}

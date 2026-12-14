@@ -31,7 +31,7 @@ def enqueue_command(action: str, payload: dict):
         if app not in app_allowlist():
             raise ValueError("That application is not in the server APP_ALLOWLIST.")
         payload = {"app": app}
-    elif action == "open_url":
+    elif action == "scan_environment":\n        payload = {}\n    elif action == "configure_access":\n        folders = payload.get("folders", [])\n        tools = payload.get("tools", [])\n        if not isinstance(folders, list) or not isinstance(tools, list) or not folders:\n            raise ValueError("At least one approved folder is required.")\n        payload = {"folders": [str(x) for x in folders[:20]], "tools": [str(x).lower() for x in tools[:30]]}\n    elif action == "open_approved_app":\n        app = str(payload.get("app", "")).strip()\n        if not app or len(app) > 80 or any(x in app for x in ("\\\\", "/", ";", "&", "|")):\n            raise ValueError("Invalid application name.")\n        payload = {"app": app}\n    elif action == "open_url":
         payload = {"url": str(payload.get("url", "")).strip()}
     elif action == "open_vscode":
         workspace = str(payload.get("workspace", "")).strip()

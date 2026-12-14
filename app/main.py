@@ -60,6 +60,7 @@ class CompanionCommandRequest(BaseModel):
     action: str
     app: str | None = None
     url: str | None = None
+    path: str | None = None
 
 class CompanionResultRequest(BaseModel):
     status: str
@@ -105,7 +106,13 @@ def companion_enqueue(req: CompanionCommandRequest, x_ultron_token: str | None =
             if "." not in host:
                 raise ValueError("Enter a public website hostname.")
             return enqueue_command("open_url", {"url": req.url})
-        raise ValueError("Allowed actions are open_app and open_url only.")
+        if req.action == "open_vscode":
+            workspace = Path(r"E:\downloads\test")
+            shortcut = Path(r"C:\Users\HLCC\OneDrive\Desktop\Visual Studio Code.lnk")
+            if not workspace.is_dir():
+                raise ValueError("The authorized workspace E:\\downloads\\test does not exist on the Windows laptop.")
+            return enqueue_command("open_vscode", {"workspace": str(workspace), "shortcut": str(shortcut)})
+        raise ValueError("Allowed actions are open_app, open_url, and open_vscode only.")
     except ValueError as e:
         raise HTTPException(400, str(e))
 

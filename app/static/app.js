@@ -305,3 +305,72 @@ $("listen").onclick=()=>{if(!ttsSpeaking)startVoiceCommand()};
 const originalSend=send;
 send=async function(){const value=$("message").value.trim();if(/^(?:please\s+)?stop[\s,.-]*ultron[.! ]*$/i.test(value)||/^(?:please\s+)?ultron[\s,.-]*(?:stop|go to sleep|sleep|stand by|standby)[.! ]*$/i.test(value)){ $("message").value="";addMessage(value,"user");stopUltron();return;}return originalSend()};
 (async()=>{if(token()){try{await api("/api/status");setStatus("LISTENING FOR WAKE WORD")}catch(e){setStatus("TOKEN REQUIRED")}}else{setStatus("TOKEN REQUIRED");$("settingsPanel").hidden=false}beginWakeListening()})();
+
+
+// VoiceOS-style in-console dictation and selection-aware voice editing.
+let dictationRecognition = null;
+function startDictation(editSelection = false) {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { addMessage("Voice dictation is unavailable in this browser. Use Microsoft Edge or Chrome."); return; }
+  if (dictationRecognition) { try { dictationRecognition.stop(); } catch (_) {} dictationRecognition = null; }
+  const input = $("message");
+  const start = input.selectionStart ?? input.value.length;
+  const end = input.selectionEnd ?? input.value.length;
+  const selected = input.value.slice(start, end);
+  if (editSelection && !selected.trim()) {
+    addMessage("Select text in the ULTRON message box first, then choose VOICE EDIT.");
+    input.focus();
+    return;
+  }
+  const recognition = new SR();
+  dictationRecognition = recognition;
+  recognition.lang = "en-IN";
+  recognition.continuous = false;
+  recognition.interimResults = false;
+  $("dictateBtn").textContent = "LISTENING…";
+  recognition.onresult = async event => {
+    const spoken = event.results?.[0]?.[0]?.transcript?.trim();
+    if (!spoken) return;
+    if (!editSelection) {
+      input.setRangeText(spoken + " ", start, end, "end");
+      input.focus();
+      return;
+    }
+    $("voiceEditBtn").textContent = "EDITING…";
+    try {
+      const prompt = "Rewrite only the selected text below according to this spoken editing instruction. Return only the revised text, with no explanation.\n\nSelected text:\n" + selected + "\n\nInstruction:\n" + spoken;
+      const result = await api("/api/chat", {method:"POST", body:JSON.stringify({message:prompt})});
+      input.setRangeText(result.reply || selected, start, end, "select");
+      input.focus();
+      addMessage("Voice edit applied to the selected text. Review it before sending.");
+    } catch (error) {
+      addMessage("Voice edit failed: " + error.message);
+    } finally {
+      $("voiceEditBtn").textContent = "VOICE EDIT";
+    }
+  };
+  recognition.onerror = event => addMessage("Dictation error: " + (event.error || "microphone unavailable"));
+  recognition.onend = () => {
+    if (dictationRecognition === recognition) dictationRecognition = null;
+    $("dictateBtn").textContent = "DICTATE";
+  };
+  try { recognition.start(); } catch (error) { addMessage("Could not start dictation: " + error.message); }
+}
+$("dictateBtn").addEventListener("click", () => startDictation(false));
+$("voiceEditBtn").addEventListener("click", () => startDictation(true));
+
+// Periodic authenticated health check; only the explicitly safe workspace
+// recovery is requested. Source-code changes and package installs are never automatic.
+async function runSelfHealingCheck() {
+  if (!token() || document.hidden) return;
+  try {
+    const report = await api("/api/health/self-healing?repair=true", {method:"GET"});
+    if (report.repairs?.length) addMessage("ULTRON self-healing: " + report.repairs.join(" "));
+    if (report.status !== "healthy") {
+      const issues = Object.entries(report.checks || {}).filter(([, value]) => !value.ok).map(([key, value]) => key + ": " + value.detail);
+      if (issues.length) setStatus("SYSTEM DEGRADED — CHECK REQUIRED");
+    }
+  } catch (_) { /* health polling must never interrupt normal use */ }
+}
+setTimeout(runSelfHealingCheck, 5000);
+setInterval(runSelfHealingCheck, 60000);

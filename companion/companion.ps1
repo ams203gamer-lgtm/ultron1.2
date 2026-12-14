@@ -15,7 +15,7 @@ $lastStatus = [DateTime]::MinValue
 
 $permissionsFile = Join-Path $root "permissions.json"
 $permissions = @{ folders=@(); tools=@() }
-if (Test-Path -LiteralPath $permissionsFile) { try { $permissions = Get-Content -LiteralPath $permissionsFile -Raw | ConvertFrom-Json -AsHashtable } catch { $permissions = @{ folders=@(); tools=@() } } }
+if (Test-Path -LiteralPath $permissionsFile) { try { $permissions = Get-Content -LiteralPath $permissionsFile -Raw | ConvertFrom-Json } catch { $permissions = @{ folders=@(); tools=@() } } }
 $toolCandidates = @{
   "visual studio code"=@("$env:LOCALAPPDATA\Programs\Microsoft VS Code\Code.exe","$env:ProgramFiles\Microsoft VS Code\Code.exe")
   "vscode"=@("$env:LOCALAPPDATA\Programs\Microsoft VS Code\Code.exe","$env:ProgramFiles\Microsoft VS Code\Code.exe")
@@ -138,7 +138,7 @@ while ($true) {
                     $path = Get-ScopedPath ([string]$command.payload.path) $true
                     $language = ([string]$command.payload.language).ToLowerInvariant()
                     $extension = [IO.Path]::GetExtension($path).ToLowerInvariant()
-                    $map = @{ python=@(".py","python","python.exe"); javascript=@(".js","node","node.exe"); java=@(".java","java","java.exe"); rust=@(".rs","rust","rustc.exe") }
+                    $map = @{ python=@(".py","python","python.exe"); javascript=@(".js","node","node.exe"); java=@(".java","java","java.exe");  }
                     if (-not $map.ContainsKey($language) -or $extension -ne $map[$language][0]) { throw "File extension does not match the requested language." }
                     if (@($permissions.tools) -notcontains $map[$language][1]) { throw "Approve the $language tool in PC Access Setup first." }
                     if ((Get-Item -LiteralPath $path -Force).Length -gt 524288) { throw "Code files larger than 512 KB cannot be run through this endpoint." }

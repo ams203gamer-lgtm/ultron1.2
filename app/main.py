@@ -1,7 +1,7 @@
 import base64
 import tempfile
 from pathlib import Path
-from fastapi import FastAPI, Header, HTTPException, UploadFile, File
+from fastapi import FastAPI, Header, HTTPException, UploadFile, File, Form
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -249,6 +249,7 @@ def api_upload(req: UploadRequest, x_ultron_token: str | None = Header(default=N
 
 @app.post("/api/vision")
 async def api_vision(file: UploadFile = File(...),
+                     question: str = Form(default="Describe this image and answer what is visibly present. Do not infer sensitive traits."),
                      x_ultron_token: str | None = Header(default=None)):
     authorize(x_ultron_token)
     if not OPENAI_API_KEY:
@@ -269,7 +270,7 @@ async def api_vision(file: UploadFile = File(...),
         response = client.chat.completions.create(
             model=GROQ_VISION_MODEL,
             messages=[{"role": "user", "content": [
-                {"type": "text", "text": "Describe this image and answer what is visibly present. Do not infer sensitive traits."},
+                {"type": "text", "text": question[:2000]},
                 {"type": "image_url", "image_url": {"url": f"data:{mime};base64,{encoded}"}}
             ]}],
             max_completion_tokens=1024

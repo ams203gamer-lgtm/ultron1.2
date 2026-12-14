@@ -18,6 +18,7 @@ from .companion import enqueue_command, claim_next_command, finish_command, read
 from .desktop import router as desktop_router
 from .self_healing import health_report, retry_transient
 from .youtube_growth import growth_playbook
+from .knowledge import init_knowledge_db, save_research, search_knowledge, knowledge_stats
 
 app = FastAPI(title="ULTRON AI", version="0.1.0")
 app.mount("/static", StaticFiles(directory=ROOT / "app" / "static"), name="static")
@@ -26,6 +27,7 @@ app.include_router(desktop_router)
 @app.on_event("startup")
 def startup():
     init_db()
+    init_knowledge_db()
 
 def authorize(x_ultron_token: str | None):
     if not TOKEN:
@@ -59,6 +61,10 @@ class VideoRequest(BaseModel):
 
 class SearchRequest(BaseModel):
     query: str = Field(min_length=2, max_length=500)
+
+class LearnRequest(BaseModel):
+    query: str = Field(min_length=2, max_length=300)
+    max_results: int = Field(default=8, ge=1, le=10)
 
 class CompanionCommandRequest(BaseModel):
     action: str
@@ -230,6 +236,24 @@ def api_research(req: SearchRequest, x_ultron_token: str | None = Header(default
         return {"results": search_web(req.query)}
     except Exception as e:
         raise HTTPException(500, str(e))
+
+@app.post("/api/research/learn")
+def api_research_learn(req: LearnRequest, x_ultron_token: str | None = Header(default=None)):
+    authorize(x_ultron_token)
+    try:
+        results = search_web(req.query, max_results=req.max_results)
+        stored = save_research(req.query, results)
+        return {"query": req.query, "stored": stored, "sources": results,
+                "note": "Saved public search-result snippets with source URLs and timestamps; full article text is not crawled in this version."}
+    except Exception as e:
+        raise HTTPException(502, f"Web research failed: {e}")
+
+@app.get("/api/knowledge")
+def api_knowledge(query: str = "", x_ultron_token: str | None = Header(default=None)):
+    authorize(x_ultron_token)
+    if query.strip():
+        return {"results": search_knowledge(query.strip()), "stats": knowledge_stats()}
+    return knowledge_stats()
 
 @app.get("/api/youtube/growth-playbook")
 def api_youtube_growth_playbook(x_ultron_token: str | None = Header(default=None)):

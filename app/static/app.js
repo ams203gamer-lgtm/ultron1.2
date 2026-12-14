@@ -122,14 +122,23 @@ $("scanTools").onclick=async()=>{
     const raw=await waitDesktopCommand(queued.command_id);
     const data=JSON.parse(raw);
     $("detectedTools").textContent="Detected: "+(data.installed_tools||[]).join(", ")+(data.approved_tools?.length?" | Already approved: "+data.approved_tools.join(", "):"");
-    $("approvedTools").value=(data.installed_tools||[]).join(", ");
+    const choices=$("toolChoices");
+    choices.replaceChildren();
+    const previouslyApproved=new Set(data.approved_tools||[]);
+    for(const name of data.installed_tools||[]){
+      const label=document.createElement("label");label.className="tool-choice";
+      const checkbox=document.createElement("input");checkbox.type="checkbox";checkbox.value=name;
+      checkbox.checked=previouslyApproved.has(name);
+      const text=document.createElement("span");text.textContent=name;
+      label.append(checkbox,text);choices.append(label);
+    }
     if(data.folders?.length)$("approvedFolders").value=data.folders.join("\n");
     $("desktopSetupHint").textContent="Review the detected tools, choose what ULTRON may use, and save.";
   }catch(e){$("desktopSetupHint").textContent=e.message}
 };
 $("saveDesktopAccess").onclick=async()=>{
   const folders=$("approvedFolders").value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
-  const tools=$("approvedTools").value.split(",").map(x=>x.trim().toLowerCase()).filter(Boolean);
+  const tools=Array.from($("toolChoices").querySelectorAll("input:checked")).map(x=>x.value.toLowerCase());
   $("desktopSetupHint").textContent="Sending permissions to your Windows companion…";
   try{
     const queued=await api("/api/desktop/access",{method:"POST",body:JSON.stringify({folders,tools})});

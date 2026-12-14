@@ -10,7 +10,7 @@ class WindowsPathValidationTests(unittest.TestCase):
 
     def test_rejects_drive_root(self):
         with self.assertRaises(HTTPException):
-            _windows_path(r"C:\")
+            _windows_path("C:\\")
 
     def test_rejects_relative_path(self):
         with self.assertRaises(HTTPException):

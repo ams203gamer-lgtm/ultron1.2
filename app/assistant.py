@@ -4,6 +4,7 @@ from zoneinfo import ZoneInfo
 import re
 from .config import OPENAI_API_KEY, OPENAI_MODEL, OPENAI_BASE_URL
 from .memory import recent_messages, add_message
+from .coding import CODING_MODE_PROMPT
 
 SYSTEM_PROMPT = '''You are ULTRON, a capable personal AI assistant.
 Be concise, accurate, calm, and useful. Never claim an action succeeded unless a tool
@@ -63,7 +64,7 @@ def chat(user_text: str) -> str:
     )
 
     messages = [
-        {"role": "system", "content": SYSTEM_PROMPT}
+        {"role": "system", "content": SYSTEM_PROMPT + "\n\n" + CODING_MODE_PROMPT}
     ]
 
     messages.extend(

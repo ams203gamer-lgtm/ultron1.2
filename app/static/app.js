@@ -80,7 +80,28 @@ async function runCommand(raw){const first=raw.trim();
  if(cmd==="/files"){const d=await api("/api/files");addMessage("Workspace files:\n"+JSON.stringify(d.items,null,2));return true}
  if(cmd==="/short"){const parts=arg.split("|").map(x=>x.trim());if(!parts[0]||!parts[1])throw Error("Usage: /short videos/source.mp4 | exports/short.mp4 | optional-captions.srt");const d=await api("/api/video/short",{method:"POST",body:JSON.stringify({input:parts[0],output:parts[1],captions:parts[2]||null})});addMessage("Video render result:\n"+JSON.stringify(d,null,2));return true}
  return false}
-async function analyzeImage(file){if(!file)throw Error("Choose an image first.");const form=new FormData();form.append("file",file);const d=await api("/api/vision",{method:"POST",body:form});addMessage("Image analysis:\n"+d.analysis);}
+
+async function askAboutScreen(){
+  if(!navigator.mediaDevices?.getDisplayMedia)throw new Error("Screen capture is not supported in this browser.");
+  const stream=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:1},audio:false});
+  try{
+    const track=stream.getVideoTracks()[0];
+    const image=new ImageCapture(track);
+    const bitmap=await image.grabFrame();
+    const canvas=document.createElement("canvas");
+    canvas.width=bitmap.width;canvas.height=bitmap.height;
+    canvas.getContext("2d").drawImage(bitmap,0,0);
+    const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",0.82));
+    if(!blob)throw new Error("Could not capture the selected screen.");
+    const file=new File([blob],"ultron-screen.jpg",{type:"image/jpeg"});
+    addMessage("Analyze the screen I selected.","user");
+    const form=new FormData();form.append("file",file);
+    const d=await api("/api/vision",{method:"POST",body:form});
+    addMessage(d.analysis);
+  }finally{stream.getTracks().forEach(track=>track.stop())}
+}
+$("screenQuick").onclick=async()=>{try{await askAboutScreen()}catch(e){addMessage("Screen analysis: "+e.message)}};
+\nasync function analyzeImage(file){if(!file)throw Error("Choose an image first.");const form=new FormData();form.append("file",file);const d=await api("/api/vision",{method:"POST",body:form});addMessage("Image analysis:\n"+d.analysis);}
 
 async function waitDesktopCommand(id){
   for(let i=0;i<30;i++){

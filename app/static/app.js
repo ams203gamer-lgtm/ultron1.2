@@ -101,7 +101,8 @@ async function askAboutScreen(){
   }finally{stream.getTracks().forEach(track=>track.stop())}
 }
 $("screenQuick").onclick=async()=>{try{await askAboutScreen()}catch(e){addMessage("Screen analysis: "+e.message)}};
-\nasync function analyzeImage(file){if(!file)throw Error("Choose an image first.");const form=new FormData();form.append("file",file);const d=await api("/api/vision",{method:"POST",body:form});addMessage("Image analysis:\n"+d.analysis);}
+
+async function analyzeImage(file){if(!file)throw Error("Choose an image first.");const form=new FormData();form.append("file",file);const d=await api("/api/vision",{method:"POST",body:form});addMessage("Image analysis:\n"+d.analysis);}
 
 async function waitDesktopCommand(id){
   for(let i=0;i<30;i++){
@@ -135,7 +136,8 @@ $("saveDesktopAccess").onclick=async()=>{
     $("desktopSetupHint").textContent=await waitDesktopCommand(queued.command_id);
   }catch(e){$("desktopSetupHint").textContent=e.message}
 };
-\nasync function send(){const input=$("message");const msg=input.value.trim();if(!msg)return;input.value="";try{if(await runCommand(msg))return}catch(e){addMessage("Action error: "+e.message);return}addMessage(msg,"user");const typing=addMessage("PROCESSING…");typing.classList.add("typing");try{const d=await api("/api/chat",{method:"POST",body:JSON.stringify({message:msg})});typing.textContent=d.reply;typing.classList.remove("typing");speak(d.reply)}catch(e){typing.textContent="Error: "+e.message;typing.classList.remove("typing")}}
+
+async function send(){const input=$("message");const msg=input.value.trim();if(!msg)return;input.value="";try{if(await runCommand(msg))return}catch(e){addMessage("Action error: "+e.message);return}addMessage(msg,"user");const typing=addMessage("PROCESSING…");typing.classList.add("typing");try{const d=await api("/api/chat",{method:"POST",body:JSON.stringify({message:msg})});typing.textContent=d.reply;typing.classList.remove("typing");speak(d.reply)}catch(e){typing.textContent="Error: "+e.message;typing.classList.remove("typing")}}
 $("send").onclick=send;$("message").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send()} });
 document.querySelectorAll(".quick[data-command]").forEach(b=>b.onclick=()=>{$("message").value=b.dataset.command;$ ("message").focus()});
 $("attachBtn").onclick=()=>$ ("imageFile").click();$("cameraQuick").onclick=async()=>{try{const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"},audio:false});const v=document.createElement("video");v.autoplay=true;v.playsInline=true;v.srcObject=stream;await v.play();const body=addMessage("Camera active. Capturing an image…");await new Promise(r=>setTimeout(r,900));const c=document.createElement("canvas");c.width=v.videoWidth;c.height=v.videoHeight;c.getContext("2d").drawImage(v,0,0);stream.getTracks().forEach(t=>t.stop());const blob=await new Promise(r=>c.toBlob(r,"image/jpeg",.88));body.textContent="Analyzing camera image…";const f=new File([blob],"ultron-camera.jpg",{type:"image/jpeg"});const form=new FormData();form.append("file",f);const d=await api("/api/vision",{method:"POST",body:form});body.textContent=d.analysis}catch(e){addMessage("Camera/vision error: "+e.message)}};

@@ -1,5 +1,4 @@
 """Permissioned Windows desktop setup and command API for ULTRON."""
-import os
 import re
 from pathlib import PureWindowsPath
 from fastapi import APIRouter, Header, HTTPException
@@ -9,7 +8,7 @@ from .companion import enqueue_command, read_command
 
 router = APIRouter(prefix="/api/desktop", tags=["desktop"])
 TOOLS = {"vscode", "visual studio code", "pycharm", "intellij idea", "visual studio",
-         "notepad++", "notepad", "cursor", "windsurf", "terminal", "powershell",
+         "notepad++", "cursor", "windsurf", "powershell",
          "python", "node", "java", "rust", "mysql"}
 def _auth(token):
     if not TOKEN: raise HTTPException(503, "Set ULTRON_TOKEN before using the API.")

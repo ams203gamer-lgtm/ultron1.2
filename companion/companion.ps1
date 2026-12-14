@@ -40,6 +40,22 @@ while ($true) {
                     Start-Process -FilePath $app -ErrorAction Stop
                     $message = "Opened $app on Windows."
                 }
+                elseif ($command.action -eq "open_vscode") {
+                    $workspace = [string]$command.payload.workspace
+                    $shortcut = [string]$command.payload.shortcut
+                    if ($workspace -ne "E:\downloads\test" -or
+                        $shortcut -ne "C:\Users\HLCC\OneDrive\Desktop\Visual Studio Code.lnk") {
+                        throw "VS Code workspace or shortcut is not authorized."
+                    }
+                    if (-not (Test-Path -LiteralPath $workspace -PathType Container)) {
+                        throw "Authorized workspace folder does not exist."
+                    }
+                    if (-not (Test-Path -LiteralPath $shortcut -PathType Leaf)) {
+                        throw "VS Code desktop shortcut was not found."
+                    }
+                    Start-Process -FilePath $shortcut -ArgumentList $workspace -ErrorAction Stop
+                    $message = "Opened VS Code with E:\downloads\test."
+                }
                 elseif ($command.action -eq "open_url") {
                     $url = [string]$command.payload.url
                     $uri = [Uri]$url

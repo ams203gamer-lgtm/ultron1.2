@@ -7,6 +7,7 @@ import re
 from .config import OPENAI_API_KEY, OPENAI_MODEL, OPENAI_BASE_URL
 from .memory import recent_messages, add_message
 from .coding import CODING_MODE_PROMPT
+from .self_healing import retry_transient
 
 
 SYSTEM_PROMPT = '''You are ULTRON, a capable personal AI assistant.
@@ -145,10 +146,10 @@ def chat(user_text: str) -> str:
     )
 
     # Send request to Groq.
-    response = client.chat.completions.create(
+    response = retry_transient(lambda: client.chat.completions.create(
         model=OPENAI_MODEL,
         messages=messages
-    )
+    ))
 
     answer = (
         response.choices[0].message.content

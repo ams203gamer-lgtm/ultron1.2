@@ -91,8 +91,8 @@ def write_approved_file(req: FileWrite, x_ultron_token: str | None = Header(defa
 def run_approved_code(req: CodeRun, x_ultron_token: str | None = Header(default=None)):
     _auth(x_ultron_token)
     language = req.language.strip().lower()
-    if language not in {"python", "javascript", "java", "rust"}:
-        raise HTTPException(400, "Supported execution languages: Python, JavaScript, Java, Rust.")
+    if language not in {"python", "javascript", "java"}:
+        raise HTTPException(400, "Supported execution languages: Python, JavaScript, Java.")
     return enqueue_command("run_approved_code", {
         "path": _windows_path(req.path), "language": language,
     })

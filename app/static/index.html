@@ -41,6 +41,18 @@
     <input type="file" id="imageFile" accept="image/*" hidden>
     <div class="settings" id="settingsPanel" hidden><div class="settings-head"><b>SECURE CONNECTION</b><button id="closeSettings" class="close-btn">×</button></div><p>Enter your local ULTRON access token. It stays in this browser.</p><div class="settings-row"><input id="token" type="password" placeholder="ULTRON access token" autocomplete="off"><button id="saveToken">CONNECT</button></div><div id="connectionHint" class="settings-hint">Token is stored locally in this browser.</div></div>
   </section>
+  <section class="settings" id="desktopSetup" hidden>
+    <div class="settings-head"><b>WINDOWS ACCESS PERMISSIONS</b><button id="closeDesktopSetup" class="close-btn" type="button">×</button></div>
+    <p>ULTRON can only use folders and tools you approve here. Permissions are stored and checked by your Windows companion.</p>
+    <label for="approvedFolders">Approved folders (one full Windows path per line)</label>
+    <textarea id="approvedFolders" rows="3" placeholder="E:\Projects\MyApp"></textarea>
+    <div class="settings-row"><button id="scanTools" type="button">DETECT INSTALLED TOOLS</button></div>
+    <div id="detectedTools" class="settings-hint">Scan your Windows PC to find available coding tools.</div>
+    <label for="approvedTools">Approved tools (comma-separated names from scan)</label>
+    <input id="approvedTools" placeholder="visual studio code, python, node">
+    <div class="settings-row"><button id="saveDesktopAccess" type="button">SAVE PERMISSIONS ON WINDOWS</button></div>
+    <div id="desktopSetupHint" class="settings-hint">File edits and code execution require separate approval.</div>
+  </section>
   <footer><span>ULTRON AI <b>•</b> HUMAN CONTROL ENABLED</span><span>NEURAL INTERFACE <i class="footer-dot"></i></span></footer>
 </main>
 <script src="/static/app.js"></script>

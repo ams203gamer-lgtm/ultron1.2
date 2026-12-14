@@ -17,6 +17,7 @@ from .youtube import upload_private
 from .companion import enqueue_command, claim_next_command, finish_command, read_command
 from .desktop import router as desktop_router
 from .self_healing import health_report, retry_transient
+from .youtube_growth import growth_playbook
 
 app = FastAPI(title="ULTRON AI", version="0.1.0")
 app.mount("/static", StaticFiles(directory=ROOT / "app" / "static"), name="static")
@@ -229,6 +230,11 @@ def api_research(req: SearchRequest, x_ultron_token: str | None = Header(default
         return {"results": search_web(req.query)}
     except Exception as e:
         raise HTTPException(500, str(e))
+
+@app.get("/api/youtube/growth-playbook")
+def api_youtube_growth_playbook(x_ultron_token: str | None = Header(default=None)):
+    authorize(x_ultron_token)
+    return growth_playbook()
 
 @app.post("/api/video/short")
 def api_short(req: VideoRequest, x_ultron_token: str | None = Header(default=None)):

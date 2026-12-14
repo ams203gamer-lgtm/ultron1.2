@@ -54,7 +54,7 @@ def enqueue_command(action: str, payload: dict):
         payload = {"path": path, "content": content}
     elif action == "run_approved_code":
         path, language = str(payload.get("path", "")).strip(), str(payload.get("language", "")).lower()
-        if not path or len(path) > 1000 or language not in {"python", "javascript", "java", "rust"}:
+        if not path or len(path) > 1000 or language not in {"python", "javascript", "java"}:
             raise ValueError("Invalid code execution request.")
         payload = {"path": path, "language": language}
     elif action == "open_url":

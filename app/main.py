@@ -16,6 +16,7 @@ from .video import render_short
 from .youtube import upload_private
 from .companion import enqueue_command, claim_next_command, finish_command, read_command
 from .desktop import router as desktop_router
+from .self_healing import health_report
 
 app = FastAPI(title="ULTRON AI", version="0.1.0")
 app.mount("/static", StaticFiles(directory=ROOT / "app" / "static"), name="static")
@@ -73,6 +74,11 @@ class UploadRequest(BaseModel):
     title: str = Field(min_length=1, max_length=100)
     description: str = ""
     tags: list[str] = []
+
+@app.get("/api/health/self-healing")
+def self_healing_status(repair: bool = False, x_ultron_token: str | None = Header(default=None)):
+    authorize(x_ultron_token)
+    return health_report(repair=repair)
 
 @app.get("/api/status")
 def status(x_ultron_token: str | None = Header(default=None)):

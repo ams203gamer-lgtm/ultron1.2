@@ -13,6 +13,34 @@ $log = Join-Path $root "companion.log"
 $allowedApps = @("notepad.exe", "calc.exe", "calculator.exe", "explorer.exe")
 $lastStatus = [DateTime]::MinValue
 
+$permissionsFile = Join-Path $root "permissions.json"
+$permissions = @{ folders=@(); tools=@() }
+if (Test-Path -LiteralPath $permissionsFile) { try { $permissions = Get-Content -LiteralPath $permissionsFile -Raw | ConvertFrom-Json -AsHashtable } catch { Write-Log "PERMISSIONS_FILE_INVALID" } }
+$toolCandidates = @{
+  "visual studio code"=@("$env:LOCALAPPDATA\Programs\Microsoft VS Code\Code.exe","$env:ProgramFiles\Microsoft VS Code\Code.exe")
+  "vscode"=@("$env:LOCALAPPDATA\Programs\Microsoft VS Code\Code.exe","$env:ProgramFiles\Microsoft VS Code\Code.exe")
+  "notepad++"=@("$env:ProgramFiles\Notepad++\notepad++.exe","$env:ProgramFiles(x86)\Notepad++\notepad++.exe")
+  "pycharm"=@("$env:ProgramFiles\JetBrains\PyCharm*\bin\pycharm64.exe")
+  "intellij idea"=@("$env:ProgramFiles\JetBrains\IntelliJ IDEA*\bin\idea64.exe")
+  "visual studio"=@("$env:ProgramFiles\Microsoft Visual Studio\*\*\Common7\IDE\devenv.exe")
+  "cursor"=@("$env:LOCALAPPDATA\Programs\Cursor\Cursor.exe")
+  "windsurf"=@("$env:LOCALAPPDATA\Programs\Windsurf\Windsurf.exe")
+}
+function Get-InstalledTools {
+  $found = [System.Collections.Generic.List[string]]::new()
+  foreach ($name in $toolCandidates.Keys) {
+    foreach ($pattern in $toolCandidates[$name]) {
+      $match = Get-Item -Path $pattern -ErrorAction SilentlyContinue | Select-Object -First 1
+      if ($match) { $found.Add($name); break }
+    }
+  }
+  foreach ($pair in @(@("python","python.exe"),@("node","node.exe"),@("java","java.exe"),@("rust","rustc.exe"),@("mysql","mysql.exe"),@("powershell","powershell.exe"))) {
+    if (Get-Command $pair[1] -ErrorAction SilentlyContinue) { $found.Add($pair[0]) }
+  }
+  return @($found | Sort-Object -Unique)
+}
+
+
 function Write-Log([string]$message) {
     Add-Content -LiteralPath $log -Value "$(Get-Date -Format o) $message"
 }
@@ -32,7 +60,43 @@ while ($true) {
             $message = ""
             $resultStatus = "completed"
             try {
-                if ($command.action -eq "open_app") {
+
+                if ($command.action -eq "scan_environment") {
+                    $installed = Get-InstalledTools
+                    $message = (@{installed_tools=$installed;folders=@($permissions.folders);approved_tools=@($permissions.tools)} | ConvertTo-Json -Compress)
+                }
+                elseif ($command.action -eq "configure_access") {
+                    $newFolders = @($command.payload.folders)
+                    $newTools = @($command.payload.tools)
+                    if ($newFolders.Count -lt 1 -or $newFolders.Count -gt 20) { throw "Select at least one and no more than 20 folders." }
+                    foreach ($folder in $newFolders) {
+                        $folderText = [string]$folder
+                        if (-not [IO.Path]::IsPathRooted($folderText) -or $folderText -match '(^|[\\/])\.\.([\\/]|$)') { throw "Invalid folder permission path." }
+                        $resolved = (Resolve-Path -LiteralPath $folderText -ErrorAction Stop).Path
+                        if (-not (Test-Path -LiteralPath $resolved -PathType Container)) { throw "Approved path is not a folder." }
+                    }
+                    $installed = Get-InstalledTools
+                    foreach ($tool in $newTools) { if ($installed -notcontains ([string]$tool).ToLowerInvariant()) { throw "Tool is not detected on this PC: $tool" } }
+                    $permissions = @{ folders=$newFolders; tools=$newTools }
+                    $permissions | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $permissionsFile -Encoding UTF8
+                    $message = "Saved $($newFolders.Count) approved folder(s) and $($newTools.Count) approved tool(s) on this Windows PC."
+                }
+                elseif ($command.action -eq "open_approved_app") {
+                    $requested = ([string]$command.payload.app).ToLowerInvariant()
+                    if (@($permissions.tools) -notcontains $requested) { throw "This tool has not been approved in ULTRON permissions." }
+                    $paths = @($toolCandidates[$requested])
+                    $exe = $null
+                    foreach ($pattern in $paths) { $candidate = Get-Item -Path $pattern -ErrorAction SilentlyContinue | Select-Object -First 1; if ($candidate) { $exe=$candidate.FullName; break } }
+                    if (-not $exe -and $requested -in @("python","node","java","rust","mysql","powershell")) {
+                        $cmd = switch ($requested) { "python" {"python.exe"} "node" {"node.exe"} "java" {"java.exe"} "rust" {"rustc.exe"} "mysql" {"mysql.exe"} default {"powershell.exe"} }
+                        $exe=(Get-Command $cmd -ErrorAction Stop).Source
+                    }
+                    if (-not $exe) { throw "Approved tool executable could not be resolved." }
+                    Start-Process -FilePath $exe -ErrorAction Stop
+                    $message = "Launched approved tool: $requested"
+                }
+                elseif ($command.action -eq "open_app") {
+
                     $app = [string]$command.payload.app
                     if ($allowedApps -notcontains $app.ToLowerInvariant()) {
                         throw "Application is not permitted by the Windows companion allowlist."

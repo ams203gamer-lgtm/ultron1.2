@@ -65,7 +65,7 @@ async function waitForCompanionCommand(id){
   addMessage("The command is still waiting. Check that your Windows companion is running.");
 }
 async function runNaturalPcCommand(text){
- const match=text.match(/^(?:please\\s+)?(?:open|launch|start)\\s+(?:the\\s+)?(notepad|calculator|calc|file explorer|explorer)(?:\\s+on\\s+my\\s+(?:windows\\s+)?(?:laptop|pc|computer))?[.! ]*$/i);
+ const match=text.match(/^(?:please\s+)?(?:open|launch|start)\s+(?:the\s+)?(notepad|calculator|calc|file explorer|explorer)(?:\s+on\s+my\s+(?:windows\s+)?(?:laptop|pc|computer))?[.! ]*$/i);
  if(!match)return false;
  const requested=match[1].toLowerCase();
  const app=requested==="calculator"||requested==="calc"?"calc.exe":requested==="file explorer"||requested==="explorer"?"explorer.exe":"notepad.exe";

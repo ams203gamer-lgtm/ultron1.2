@@ -19,15 +19,18 @@ from .desktop import router as desktop_router
 from .self_healing import health_report, retry_transient
 from .youtube_growth import growth_playbook
 from .knowledge import init_knowledge_db, save_research, search_knowledge, knowledge_stats
+from .instagram import router as instagram_router, init_meta_db
 
 app = FastAPI(title="ULTRON AI", version="0.1.0")
 app.mount("/static", StaticFiles(directory=ROOT / "app" / "static"), name="static")
 app.include_router(desktop_router)
+app.include_router(instagram_router)
 
 @app.on_event("startup")
 def startup():
     init_db()
     init_knowledge_db()
+    init_meta_db()
 
 def authorize(x_ultron_token: str | None):
     if not TOKEN:

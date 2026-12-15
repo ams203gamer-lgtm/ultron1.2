@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import ctypes
+from ctypes import wintypes
 from dataclasses import dataclass
 
 
@@ -16,7 +17,7 @@ class CursorTarget:
 
 def scan_cursor() -> CursorTarget:
     """Describe the UI Automation element directly under the current mouse cursor."""
-    point = ctypes.wintypes.POINT()
+    point = wintypes.POINT()
     if not ctypes.windll.user32.GetCursorPos(ctypes.byref(point)):
         raise RuntimeError("Windows could not read the mouse cursor position.")
 

@@ -53,11 +53,11 @@ try {
     $gfx = [System.Drawing.Graphics]::FromImage($bmp)
     $gfx.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
     $gfx.Clear([System.Drawing.Color]::FromArgb(10, 14, 22))
-    $pen = New-Object System.Drawing.Pen ([System.Drawing.Color]::FromArgb(255, 35, 55), 3)
+    $pen = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(255, 35, 55), [single]3)
     $gfx.DrawEllipse($pen, 5, 5, 54, 54)
-    $font = New-Object System.Drawing.Font("Segoe UI", 35, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
-    $brush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, 55, 65))
-    $format = New-Object System.Drawing.StringFormat
+    $font = [System.Drawing.Font]::new("Segoe UI", [single]35, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
+    $brush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(255, 55, 65))
+    $format = [System.Drawing.StringFormat]::new()
     $format.Alignment = [System.Drawing.StringAlignment]::Center
     $format.LineAlignment = [System.Drawing.StringAlignment]::Center
     $gfx.DrawString("U", $font, $brush, (New-Object System.Drawing.RectangleF(0, 0, 64, 64)), $format)

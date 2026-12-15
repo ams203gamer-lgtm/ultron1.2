@@ -25,6 +25,9 @@ META_LOGIN_CONFIG_ID = os.getenv("META_LOGIN_CONFIG_ID", "")
 META_REDIRECT_URI = os.getenv("META_REDIRECT_URI", "")
 META_GRAPH_API_VERSION = os.getenv("META_GRAPH_API_VERSION", "v24.0")
 META_TOKEN_ENCRYPTION_KEY = os.getenv("META_TOKEN_ENCRYPTION_KEY", "")
+# Manually generated SUAT belongs in the hosting provider secret store, never Git.
+META_INSTAGRAM_ACCESS_TOKEN = os.getenv("META_INSTAGRAM_ACCESS_TOKEN", "")
+META_INSTAGRAM_ACCOUNT_ID = os.getenv("META_INSTAGRAM_ACCOUNT_ID", "")
 META_SCOPES = os.getenv(
     "META_INSTAGRAM_SCOPES",
     "instagram_basic,instagram_content_publish,instagram_manage_insights"
@@ -161,14 +164,48 @@ def instagram_status(x_ultron_token: str | None = Header(default=None)):
     init_meta_db()
     with _db() as db:
         row = db.execute("SELECT token_type, expires_at, connected_at FROM meta_credentials WHERE provider='instagram'").fetchone()
-    if not row:
+    if not row and not META_INSTAGRAM_ACCESS_TOKEN:
         return {"connected": False, "account": None}
+    if META_INSTAGRAM_ACCESS_TOKEN:
+        return {"connected": True, "credential_source": "render_environment_secret",
+                "verified": False, "account": None,
+                "note": "A token is configured. Run the verification endpoint before publishing."}
     return {"connected": True, "account": None, "token_type": row["token_type"],
             "expires_at": row["expires_at"], "connected_at": row["connected_at"],
             "note": "Credential is encrypted at rest. Account identity and granted permissions still need verification."}
 
+@router.get("/api/instagram/verify")
+def instagram_verify(x_ultron_token: str | None = Header(default=None)):
+    """Verify basic read access to the configured professional Instagram account."""
+    _ultron_auth(x_ultron_token)
+    if not META_INSTAGRAM_ACCOUNT_ID:
+        raise HTTPException(503, "Set META_INSTAGRAM_ACCOUNT_ID in the hosting environment.")
+    try:
+        token = get_instagram_access_token()
+    except RuntimeError as exc:
+        raise HTTPException(503, str(exc)) from exc
+    import json
+    url = (f"https://graph.facebook.com/{META_GRAPH_API_VERSION}/"
+           f"{META_INSTAGRAM_ACCOUNT_ID}?fields=id,username")
+    req = Request(url, headers={"Accept": "application/json",
+                                "Authorization": f"Bearer {token}"})
+    try:
+        with urlopen(req, timeout=20) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+    except HTTPError as exc:
+        detail = exc.read().decode("utf-8", "replace")[:1000]
+        raise HTTPException(502, f"Meta account verification failed (HTTP {exc.code}): {detail}") from exc
+    except (URLError, TimeoutError) as exc:
+        raise HTTPException(502, "Could not reach Meta to verify the Instagram account.") from exc
+    if str(payload.get("id", "")) != META_INSTAGRAM_ACCOUNT_ID or not payload.get("username"):
+        raise HTTPException(502, "Meta returned an unexpected Instagram account response.")
+    return {"verified": True, "account_id": payload["id"], "username": payload["username"],
+            "note": "Basic account access verified. Publishing and Insights still need separate tests."}
+
 def get_instagram_access_token():
     """Internal helper; never expose the decrypted token through an API response."""
+    if META_INSTAGRAM_ACCESS_TOKEN:
+        return META_INSTAGRAM_ACCESS_TOKEN
     init_meta_db()
     with _db() as db:
         row = db.execute("SELECT encrypted_token FROM meta_credentials WHERE provider='instagram'").fetchone()

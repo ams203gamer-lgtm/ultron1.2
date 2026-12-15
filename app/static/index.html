@@ -36,10 +36,25 @@
     <div class="conversation" id="chatlog" aria-live="polite" hidden><div class="welcome-card"><div class="avatar">U</div><div><div class="msg-meta">ULTRON <span>•</span> JUST NOW</div><div class="msg-text">ULTRON online. Awaiting your instructions, Sir.</div></div></div></div>
     <div class="quick-actions" id="quickActions" aria-label="Quick actions" hidden>
       <button class="quick" data-command="/search "><span>⌕</span> Search</button><button class="quick" data-command="/pcopen notepad.exe"><span>▣</span> Open app</button><button class="quick" data-command="/files"><span>▤</span> Files</button><button class="quick" data-command="/short "><span>▶</span> Create Short</button><button class="quick" id="cameraQuick"><span>◎</span> Vision</button>
+    <button class="quick" id="voiceModesQuick" type="button"><span>◉</span> Voice Modes</button>
     </div>
     <div class="composer-wrap" id="composerWrap" hidden><div class="composer" id="composer"><button class="attach-btn" id="attachBtn" title="Attach image">＋</button><input id="message" autocomplete="off" placeholder="Talk to ULTRON… ask anything or give a command"><button class="voice-btn" id="listen" title="Speak">♩</button><button class="send-btn" id="send" aria-label="Send message">↑</button></div><div class="composer-foot"><span>ENTER TO SEND <i>•</i> SHIFT + ENTER FOR NEW LINE</span><span class="secure-label">LOCAL SECURE LINK</span></div></div>
     <input type="file" id="imageFile" accept="image/*" hidden>
     <div class="settings" id="settingsPanel" hidden><div class="settings-head"><b>SECURE CONNECTION</b><button id="closeSettings" class="close-btn">×</button></div><p>Enter your local ULTRON access token. It stays in this browser.</p><div class="settings-row"><input id="token" type="password" placeholder="ULTRON access token" autocomplete="off"><button id="saveToken">CONNECT</button></div><div id="connectionHint" class="settings-hint">Token is stored locally in this browser.</div></div>
+  </section>
+  <section class="settings" id="voiceModesPanel" hidden>
+    <div class="settings-head"><b>ULTRON // VOICE MODES</b><button id="voiceModesClose" class="close-btn" type="button">×</button></div>
+    <p>System-wide voice controls for your Windows desktop. Press a shortcut once to start speaking, then press the same shortcut again to finish.</p>
+    <div class="divider"></div>
+    <h3>DICTATION — CTRL + SPACE</h3>
+    <p>Speak naturally. ULTRON transcribes and pastes the words into the Windows app that was active when recording started.</p>
+    <h3>VOICE EDIT — CTRL + SHIFT + E</h3>
+    <p>Select text first, press the shortcut, and say how to rewrite it. ULTRON shows a preview and asks before replacing your selection.</p>
+    <h3>AGENT MODE — CTRL + ALT + SPACE</h3>
+    <p>Ask ULTRON a question by voice, or ask it to open an approved app or YouTube. Desktop launches require confirmation.</p>
+    <div class="divider"></div>
+    <p><b>Privacy:</b> the Windows helper records only after a shortcut is triggered. Audio is sent to your ULTRON server and Groq for transcription. Selected text is sent for rewriting only when you invoke Voice Edit. The helper log does not save transcripts.</p>
+    <p class="settings-hint">The Windows Voice Companion must be installed and running. The browser's existing “ultron wake up” and screen-analysis features remain available too.</p>
   </section>
   <footer><span>ULTRON AI <b>•</b> HUMAN CONTROL ENABLED</span><span>NEURAL INTERFACE <i class="footer-dot"></i></span></footer>
 </main>

@@ -42,6 +42,8 @@ class UltronNotch:
         self.visible = True
         self.events: queue.Queue[tuple[str, object]] = queue.Queue()
         self.busy = False
+        self.thinking = False
+        self.think_dots = 0
 
         self.outer = tk.Frame(self.root, bg=BG, highlightbackground="#75404c", highlightthickness=1, bd=0)
         self.outer.pack(fill="both", expand=True)
@@ -147,11 +149,13 @@ class UltronNotch:
                     self.reply.config(text=str(payload))
                     self.status.config(text="DESKTOP COMPANION  •  READY")
                     self.busy = False
+                    self.thinking = False
                     self.send_button.config(state="normal", text="SEND  ➤")
                 elif action == "error":
                     self.reply.config(text="I couldn't reach ULTRON. " + str(payload))
                     self.status.config(text="CONNECTION ERROR")
                     self.busy = False
+                    self.thinking = False
                     self.send_button.config(state="normal", text="SEND  ➤")
         except queue.Empty:
             pass
@@ -167,10 +171,19 @@ class UltronNotch:
             return
         self.busy = True
         self.entry.delete(0, "end")
-        self.reply.config(text="ULTRON is thinking…")
+        self.thinking = True
+        self.think_dots = 0
+        self.animate_thinking()
         self.status.config(text="PROCESSING REQUEST")
         self.send_button.config(state="disabled", text="WAIT…")
         threading.Thread(target=self.ask_ultron, args=(message,), daemon=True).start()
+
+    def animate_thinking(self) -> None:
+        if not self.thinking:
+            return
+        self.think_dots = (self.think_dots + 1) % 4
+        self.reply.config(text="ULTRON is thinking" + "." * self.think_dots)
+        self.root.after(420, self.animate_thinking)
 
     def ask_ultron(self, message: str) -> None:
         try:

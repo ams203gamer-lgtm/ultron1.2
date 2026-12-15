@@ -24,6 +24,7 @@ import pyttsx3
 import requests
 import sounddevice as sd
 import winsound
+from faster_whisper import WhisperModel
 
 
 SERVER = os.environ.get("ULTRON_SERVER", "").rstrip("/")
@@ -32,7 +33,9 @@ SAMPLE_RATE = 16000
 CHANNELS = 1
 MAX_SECONDS = 600
 MAX_SAMPLES = SAMPLE_RATE * MAX_SECONDS
-TRANSCRIBE_TIMEOUT = (10, 180)
+LOCAL_STT_MODEL = os.environ.get("ULTRON_LOCAL_STT_MODEL", "small")
+_model_lock = threading.Lock()
+_whisper_model: WhisperModel | None = None
 
 logger = logging.getLogger("ultron.voice")
 logger.setLevel(logging.INFO)
@@ -235,16 +238,30 @@ class VoiceCompanion:
         ).start()
 
     def transcribe(self, frames: list[np.ndarray]) -> str:
+        global _whisper_model
         if not frames:
             raise RuntimeError("No audio was captured. Try speaking a little longer.")
-        wav_data = make_wav(frames)
-        response = session.post(
-            SERVER + "/api/voice/transcribe",
-            files={"file": ("ultron-voice.wav", wav_data, "audio/wav")},
-            timeout=TRANSCRIBE_TIMEOUT,
-        )
-        response.raise_for_status()
-        text = str(response.json().get("text", "")).strip()
+        samples = np.concatenate(frames, axis=0).reshape(-1).astype(np.float32) / 32768.0
+        with _model_lock:
+            if _whisper_model is None:
+                logger.info("Loading local Whisper model '%s'. The first start may download it to E:.", LOCAL_STT_MODEL)
+                model_dir = ROOT / "models"
+                model_dir.mkdir(parents=True, exist_ok=True)
+                _whisper_model = WhisperModel(
+                    LOCAL_STT_MODEL,
+                    device="cpu",
+                    compute_type="int8",
+                    download_root=str(model_dir),
+                )
+            segments, info = _whisper_model.transcribe(
+                samples,
+                beam_size=5,
+                vad_filter=True,
+                condition_on_previous_text=False,
+                temperature=0.0,
+            )
+            text = " ".join(segment.text.strip() for segment in segments).strip()
+        logger.info("Local Whisper transcription completed. Detected language: %s.", info.language)
         if not text:
             raise RuntimeError("I couldn't hear clear speech. Please try again.")
         return text

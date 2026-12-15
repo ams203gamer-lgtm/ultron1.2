@@ -15,6 +15,7 @@ from urllib.error import HTTPError, URLError
 from cryptography.fernet import Fernet, InvalidToken
 from fastapi import APIRouter, Header, HTTPException, Query
 from fastapi.responses import HTMLResponse, RedirectResponse
+from pydantic import BaseModel, Field, HttpUrl
 
 from .config import DB_PATH
 
@@ -201,6 +202,116 @@ def instagram_verify(x_ultron_token: str | None = Header(default=None)):
         raise HTTPException(502, "Meta returned an unexpected Instagram account response.")
     return {"verified": True, "account_id": payload["id"], "username": payload["username"],
             "note": "Basic account access verified. Publishing and Insights still need separate tests."}
+
+
+class InstagramReelPublishRequest(BaseModel):
+    video_url: HttpUrl
+    caption: str = Field(default="", max_length=2200)
+    share_to_feed: bool = True
+    confirm: bool = False
+
+
+def _graph_call(method: str, path: str, params: dict | None = None):
+    """Call the configured Graph API host without ever putting the token in a URL."""
+    import json
+    from urllib.parse import urlencode
+
+    token = get_instagram_access_token()
+    url = f"https://graph.facebook.com/{META_GRAPH_API_VERSION}/{path.lstrip('/')}"
+    headers = {"Accept": "application/json", "Authorization": f"Bearer {token}"}
+    data = None
+    if method.upper() == "GET":
+        query = dict(params or {})
+        url += "?" + urlencode(query)
+    else:
+        data = urlencode(params or {}).encode("utf-8")
+        headers["Content-Type"] = "application/x-www-form-urlencoded"
+    request = Request(url, data=data, headers=headers, method=method.upper())
+    try:
+        with urlopen(request, timeout=30) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+    except HTTPError as exc:
+        # Do not echo request URLs or credentials in error responses.
+        try:
+            error = json.loads(exc.read().decode("utf-8", "replace"))
+            message = error.get("error", {}).get("message", "Meta rejected the request.")
+            code = error.get("error", {}).get("code")
+            suffix = f" (Meta error {code})" if code is not None else ""
+        except Exception:
+            message, suffix = "Meta rejected the request.", ""
+        raise HTTPException(502, f"{message}{suffix}") from exc
+    except (URLError, TimeoutError) as exc:
+        raise HTTPException(502, "Could not reach Meta Graph API.") from exc
+    if isinstance(payload, dict) and payload.get("error"):
+        error = payload["error"]
+        raise HTTPException(502, f"{error.get('message', 'Meta Graph API error.')} (Meta error {error.get('code', 'unknown')})")
+    return payload
+
+
+@router.post("/api/instagram/publish/reel")
+def instagram_publish_reel(req: InstagramReelPublishRequest,
+                           x_ultron_token: str | None = Header(default=None)):
+    """Publish one Reel only after an explicit confirmation in the request body."""
+    _ultron_auth(x_ultron_token)
+    if not req.confirm:
+        raise HTTPException(400, "Publishing is disabled until confirm=true is explicitly supplied.")
+    if not META_INSTAGRAM_ACCOUNT_ID:
+        raise HTTPException(503, "META_INSTAGRAM_ACCOUNT_ID is not configured.")
+    # Step 1: create a Reel container. Meta must be able to fetch this public URL.
+    container = _graph_call("POST", f"{META_INSTAGRAM_ACCOUNT_ID}/media", {
+        "media_type": "REELS",
+        "video_url": str(req.video_url),
+        "caption": req.caption,
+        "share_to_feed": "true" if req.share_to_feed else "false",
+    })
+    creation_id = container.get("id")
+    if not creation_id:
+        raise HTTPException(502, "Meta did not return a Reel container ID.")
+    # Step 2: wait for Meta to finish processing before publishing.
+    import time as _time
+    deadline = _time.monotonic() + 180
+    status = {}
+    while _time.monotonic() < deadline:
+        status = _graph_call("GET", str(creation_id), {"fields": "status_code,status"})
+        code = status.get("status_code")
+        if code == "FINISHED":
+            break
+        if code in ("ERROR", "EXPIRED"):
+            raise HTTPException(502, f"Instagram Reel processing failed: {status.get('status', code)}")
+        _time.sleep(5)
+    else:
+        raise HTTPException(504, "Instagram is still processing the Reel. No publish request was sent.")
+    # Step 3: publish the completed container.
+    published = _graph_call("POST", f"{META_INSTAGRAM_ACCOUNT_ID}/media_publish",
+                            {"creation_id": creation_id})
+    media_id = published.get("id")
+    if not media_id:
+        raise HTTPException(502, "Meta did not confirm a published media ID.")
+    return {"published": True, "media_id": media_id, "container_id": creation_id,
+            "account_id": META_INSTAGRAM_ACCOUNT_ID,
+            "note": "Instagram confirmed that the Reel was published."}
+
+
+@router.get("/api/instagram/insights")
+def instagram_insights(
+    period: str = Query(default="day", pattern="^(day|week|days_28|month|lifetime)$"),
+    x_ultron_token: str | None = Header(default=None),
+):
+    """Read account-level insights; Meta may reject metrics unavailable to this account."""
+    _ultron_auth(x_ultron_token)
+    if not META_INSTAGRAM_ACCOUNT_ID:
+        raise HTTPException(503, "META_INSTAGRAM_ACCOUNT_ID is not configured.")
+    metrics = "reach,profile_views,follower_count,accounts_engaged,total_interactions,views"
+    return _graph_call("GET", f"{META_INSTAGRAM_ACCOUNT_ID}/insights",
+                       {"metric": metrics, "period": period})
+
+
+@router.get("/api/instagram/publishing-limit")
+def instagram_publishing_limit(x_ultron_token: str | None = Header(default=None)):
+    _ultron_auth(x_ultron_token)
+    if not META_INSTAGRAM_ACCOUNT_ID:
+        raise HTTPException(503, "META_INSTAGRAM_ACCOUNT_ID is not configured.")
+    return _graph_call("GET", f"{META_INSTAGRAM_ACCOUNT_ID}/content_publishing_limit", {})
 
 def get_instagram_access_token():
     """Internal helper; never expose the decrypted token through an API response."""

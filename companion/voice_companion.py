@@ -154,6 +154,13 @@ class VoiceCompanion:
         previous_clipboard = ""
         try:
             if mode == "edit":
+                if not message_box(
+                    "The selected text and your spoken editing instruction will be sent to ULTRON/Groq for rewriting. Continue?",
+                    "ULTRON Voice Edit — Data Confirmation",
+                    confirm=True,
+                ):
+                    return
+                focus_window(target)
                 selected, previous_clipboard = copy_selected_text()
             with self.state_lock:
                 if self.mode is not None or self.busy:

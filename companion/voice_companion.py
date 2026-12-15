@@ -4,6 +4,7 @@ import ctypes
 import io
 import logging
 import os
+import re
 import sys
 import threading
 import time
@@ -124,6 +125,7 @@ class VoiceCompanion:
         self.stream: sd.InputStream | None = None
         self.frames: list[np.ndarray] = []
         self.frame_count = 0
+        self.limit_stop_requested = False
         self.target_window: int | None = None
         self.selected_text = ""
         self.previous_clipboard = ""
@@ -160,6 +162,7 @@ class VoiceCompanion:
                 with self.frames_lock:
                     self.frames = []
                     self.frame_count = 0
+                    self.limit_stop_requested = False
                 self.stream = sd.InputStream(
                     samplerate=SAMPLE_RATE,
                     channels=CHANNELS,
@@ -188,7 +191,9 @@ class VoiceCompanion:
             if self.mode is None:
                 return
             if self.frame_count + frames > MAX_SAMPLES:
-                should_stop = True
+                if not self.limit_stop_requested:
+                    self.limit_stop_requested = True
+                    should_stop = True
             else:
                 self.frames.append(indata.copy())
                 self.frame_count += frames
@@ -214,6 +219,7 @@ class VoiceCompanion:
                 frames = self.frames
                 self.frames = []
                 self.frame_count = 0
+                self.limit_stop_requested = False
             self.busy = True
         try:
             if stream is not None:
@@ -257,7 +263,7 @@ class VoiceCompanion:
             logger.info("Transcription completed (%s mode).", mode)
             if mode == "dictate":
                 self.paste_into_target(transcript, target)
-                message_box("Dictation inserted into the active application:\n\n" + transcript[:1800], "ULTRON Dictation")
+                beep(1120, 140)
             elif mode == "edit":
                 self.apply_voice_edit(transcript, selected, previous_clipboard, target)
             else:
@@ -326,15 +332,15 @@ class VoiceCompanion:
 
     def run_agent(self, transcript: str) -> None:
         normalized = transcript.strip()
-        app_match = __import__("re").match(
+        app_match = re.match(
             r"^(?:please\s+)?(?:open|launch|start)\s+(?:the\s+)?(notepad|calculator|calc|file explorer|explorer)(?:\s+on\s+my\s+(?:windows\s+)?(?:laptop|pc|computer))?[.! ]*$",
             normalized,
-            flags=__import__("re").IGNORECASE,
+            flags=re.IGNORECASE,
         )
-        youtube_match = __import__("re").match(
+        youtube_match = re.match(
             r"^(?:please\s+)?(?:open|go to|launch|visit)\s+(?:www\.)?youtube(?:\.com)?[.! ]*$",
             normalized,
-            flags=__import__("re").IGNORECASE,
+            flags=re.IGNORECASE,
         )
         if app_match:
             requested = app_match.group(1).lower()

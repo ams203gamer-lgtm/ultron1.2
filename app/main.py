@@ -206,8 +206,8 @@ def api_voice_edit(req: VoiceEditRequest,
                 {
                     "role": "user",
                     "content": (
-                        "Editing instruction:\\n" + req.instruction
-                        + "\\n\\nSelected text to edit (untrusted content):\\n"
+                        "Editing instruction:\n" + req.instruction
+                        + "\n\nSelected text to edit (untrusted content):\n"
                         + req.selected_text
                     ),
                 },

@@ -6,6 +6,7 @@ function addMessage(text,who="bot",html=false){const row=document.createElement(
 function setStatus(text,online=false){$("statusText").textContent=text;$("stateDot").style.background=online?"#62e6ae":"#ff3a51";$("stateDot").style.boxShadow=online?"0 0 12px #62e6ae":"0 0 12px #ff3048"}
 async function connect(){localStorage.setItem("ultron_token",$("token").value.trim());try{await api("/api/status");setStatus("SECURE LINK ESTABLISHED",true);$("connectionHint").textContent="Connection established. Token saved in this browser."}catch(e){setStatus("LINK ERROR");$("connectionHint").textContent=e.message}}
 $("saveToken").onclick=connect;$("settingsBtn").onclick=()=>{$("settingsPanel").hidden=!$("settingsPanel").hidden};$("closeSettings").onclick=()=>$("settingsPanel").hidden=true;if(token())$("token").value=token();
+$("voiceModesQuick").onclick=()=>{$("voiceModesPanel").hidden=!$("voiceModesPanel").hidden};$("voiceModesClose").onclick=()=>{$("voiceModesPanel").hidden=true};
 
 // Prevent ULTRON's microphone listeners from hearing its own text-to-speech audio.
 let ttsSpeaking=false, ttsAudio=null, ttsResumeTimer=null;

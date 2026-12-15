@@ -6,6 +6,7 @@ from unittest.mock import patch
 from cryptography.fernet import Fernet
 
 from app import instagram
+from app import config
 
 
 class InstagramCredentialTests(unittest.TestCase):
@@ -42,8 +43,11 @@ class InstagramCredentialTests(unittest.TestCase):
                 "INSERT INTO meta_credentials(provider, encrypted_token, connected_at) VALUES('instagram', ?, 1)",
                 (encrypted,)
             )
-        row = instagram.instagram_status.__wrapped__ if hasattr(instagram.instagram_status, "__wrapped__") else None
-        self.assertIsNone(row)
+        with patch.object(config, "TOKEN", "ultron-test-token"):
+            status = instagram.instagram_status(x_ultron_token="ultron-test-token")
+        self.assertTrue(status["connected"])
+        self.assertNotIn("access_token", status)
+        self.assertNotIn("token", status)
         with instagram._db() as db:
             stored = db.execute("SELECT encrypted_token FROM meta_credentials WHERE provider='instagram'").fetchone()[0]
         self.assertNotIn(b"another-secret-token", bytes(stored))

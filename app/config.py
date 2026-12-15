@@ -25,6 +25,14 @@ EDGE_TTS_VOICE = os.getenv("EDGE_TTS_VOICE", "en-US-GuyNeural")
 YOUTUBE_CLIENT_SECRETS = ROOT / os.getenv("YOUTUBE_CLIENT_SECRETS", "credentials.json")
 YOUTUBE_TOKEN_FILE = ROOT / os.getenv("YOUTUBE_TOKEN_FILE", "token.json")
 
+# Meta Instagram Business Login (keep secrets in Render environment variables).
+META_APP_ID = os.getenv("META_APP_ID", "")
+META_APP_SECRET = os.getenv("META_APP_SECRET", "")
+META_LOGIN_CONFIG_ID = os.getenv("META_LOGIN_CONFIG_ID", "")
+META_REDIRECT_URI = os.getenv("META_REDIRECT_URI", "")
+META_GRAPH_API_VERSION = os.getenv("META_GRAPH_API_VERSION", "v24.0")
+META_TOKEN_ENCRYPTION_KEY = os.getenv("META_TOKEN_ENCRYPTION_KEY", "")
+
 def app_allowlist():
     raw = os.getenv("APP_ALLOWLIST", "notepad.exe,calc.exe,explorer.exe")
     return {x.strip().lower() for x in raw.split(",") if x.strip()}

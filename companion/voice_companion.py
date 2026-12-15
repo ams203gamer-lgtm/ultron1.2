@@ -361,7 +361,7 @@ class VoiceCompanion:
 
     def run_agent(self, transcript: str) -> None:
         normalized = transcript.strip()
-        scan_match = re.fullmatch(r"(?:please\\s+)?(?:ultron[,\\s]+)?scan(?:\\s+(?:the\\s+)?(?:screen|cursor|this))?[.! ]*", normalized, flags=re.IGNORECASE)
+        scan_match = re.fullmatch(r"(?:please\s+)?(?:ultron[,\s]+)?scan(?:\s+(?:the\s+)?(?:screen|cursor|this))?[.! ]*", normalized, flags=re.IGNORECASE)
         if scan_match:
             try:
                 target = scan_cursor()

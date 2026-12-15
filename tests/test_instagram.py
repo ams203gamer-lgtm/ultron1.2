@@ -86,5 +86,46 @@ class InstagramCredentialTests(unittest.TestCase):
         self.assertEqual(result["username"], "whatifyou98")
 
 
+    def test_reel_publish_requires_explicit_confirmation(self):
+        request = instagram.InstagramReelPublishRequest(
+            video_url="https://cdn.example.com/reel.mp4",
+            caption="Test Reel",
+            confirm=False,
+        )
+        with patch.object(config, "TOKEN", "ultron-test-token"):
+            with self.assertRaises(Exception) as raised:
+                instagram.instagram_publish_reel(request, x_ultron_token="ultron-test-token")
+        self.assertIn("confirm=true", str(raised.exception))
+
+    def test_reel_publish_waits_for_finished_container_then_publishes(self):
+        request = instagram.InstagramReelPublishRequest(
+            video_url="https://cdn.example.com/reel.mp4",
+            caption="Test Reel",
+            confirm=True,
+        )
+        responses = [
+            {"id": "container-123"},
+            {"status_code": "FINISHED", "status": "Finished"},
+            {"id": "media-456"},
+        ]
+        with patch.object(instagram, "META_INSTAGRAM_ACCOUNT_ID", "17841453731951280"), \\
+             patch.object(instagram, "_graph_call", side_effect=responses) as graph, \\
+             patch.object(config, "TOKEN", "ultron-test-token"):
+            result = instagram.instagram_publish_reel(request, x_ultron_token="ultron-test-token")
+        self.assertTrue(result["published"])
+        self.assertEqual(result["media_id"], "media-456")
+        self.assertEqual(graph.call_count, 3)
+        self.assertEqual(graph.call_args_list[0].args[0], "POST")
+        self.assertEqual(graph.call_args_list[2].args[1], "17841453731951280/media_publish")
+
+    def test_insights_calls_graph_api_with_configured_account(self):
+        with patch.object(instagram, "META_INSTAGRAM_ACCOUNT_ID", "17841453731951280"), \\
+             patch.object(instagram, "_graph_call", return_value={"data": []}) as graph, \\
+             patch.object(config, "TOKEN", "ultron-test-token"):
+            result = instagram.instagram_insights(period="day", x_ultron_token="ultron-test-token")
+        self.assertEqual(result, {"data": []})
+        self.assertEqual(graph.call_args.args[1], "17841453731951280/insights")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -21,6 +21,7 @@ $secure = ConvertTo-SecureString $encrypted
 $pointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
 try {
     $env:ULTRON_SERVER = $server
+    $env:ULTRON_LOCAL_STT_MODEL = "small"
     $env:ULTRON_TOKEN = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($pointer)
     $env:PYTHONPATH = "$packages;$env:PYTHONPATH"
     $env:PYTHONPYCACHEPREFIX = $pycache

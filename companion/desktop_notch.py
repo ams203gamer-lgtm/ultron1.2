@@ -8,7 +8,6 @@ import threading
 import tkinter as tk
 from pathlib import Path
 
-import keyboard
 import requests
 
 ROOT = Path(__file__).resolve().parent
@@ -38,6 +37,7 @@ class UltronNotch:
         self.root.resizable(False, False)
 
         self.screen_w = self.root.winfo_screenwidth()
+        self.screen_h = self.root.winfo_screenheight()
         self.collapsed = True
         self.visible = True
         self.events: queue.Queue[tuple[str, object]] = queue.Queue()
@@ -59,7 +59,7 @@ class UltronNotch:
         self.status = tk.Label(title_box, text="DESKTOP COMPANION  •  READY", fg=MUTED, bg=BG, font=("Segoe UI", 7))
         self.status.pack(anchor="w")
 
-        tk.Label(top, text="CTRL + ALT + SPACE  VOICE", fg=MUTED, bg=BG, font=("Segoe UI", 7)).pack(side="right", padx=(5, 16))
+        tk.Label(top, text="VOICE  •  CTRL + ALT + SPACE", fg=MUTED, bg=BG, font=("Segoe UI", 7)).pack(side="right", padx=(5, 16))
         self.expand_button = tk.Button(
             top, text="⌄", command=self.toggle_expanded, bg=PANEL, fg=TEXT,
             activebackground="#283243", activeforeground=TEXT, relief="flat",
@@ -88,23 +88,37 @@ class UltronNotch:
         )
         self.send_button.pack(side="right")
 
-        self.root.geometry(self._geometry(58))
+        # A separate, always-visible floating control remains on screen when the notch is hidden.
+        # It is a real button, not a keyboard shortcut or a Startup-menu shortcut.
+        self.toggle_window = tk.Toplevel(self.root)
+        self.toggle_window.overrideredirect(True)
+        self.toggle_window.attributes("-topmost", True)
+        self.toggle_window.configure(bg=BG)
+        self.toggle_button = tk.Button(
+            self.toggle_window, text="U", command=self.toggle_visibility,
+            bg=RED, fg="white", activebackground="#d91e3b",
+            activeforeground="white", relief="flat", bd=0,
+            font=("Segoe UI Semibold", 12), cursor="hand2",
+            width=3, height=1,
+        )
+        self.toggle_button.pack()
+        self.position_windows()
+
         self.root.bind("<Escape>", lambda _event: self.collapse())
         self.root.protocol("WM_DELETE_WINDOW", self.close)
         self.root.after(250, self.apply_windows_glass)
         self.root.after(100, self.process_events)
         self.root.after(1500, self.keep_on_top)
 
-        keyboard.add_hotkey("ctrl+alt+o", lambda: self.events.put(("toggle", None)), suppress=False, trigger_on_release=True)
-
-    def _geometry(self, height: int) -> str:
+    def position_windows(self) -> None:
         width = 620
-        return f"{width}x{height}+{(self.screen_w - width) // 2}+10"
+        x = max(0, (self.screen_w - width) // 2)
+        self.root.geometry(f"{width}x58+{x}+10")
+        self.toggle_window.geometry(f"48x42+{max(0, self.screen_w - 62)}+10")
 
     def apply_windows_glass(self) -> None:
         try:
             hwnd = self.root.winfo_id()
-            # Windows 11 system backdrop and rounded-corner preferences.
             value = ctypes.c_int(3)
             ctypes.windll.dwmapi.DwmSetWindowAttribute(hwnd, 38, ctypes.byref(value), ctypes.sizeof(value))
             corner = ctypes.c_int(2)
@@ -115,6 +129,7 @@ class UltronNotch:
     def keep_on_top(self) -> None:
         if self.visible:
             self.root.attributes("-topmost", True)
+        self.toggle_window.attributes("-topmost", True)
         self.root.after(1500, self.keep_on_top)
 
     def toggle_expanded(self) -> None:
@@ -129,23 +144,30 @@ class UltronNotch:
             self.expand_button.config(text="⌃")
             self.entry.focus_set()
 
+    def _geometry(self, height: int) -> str:
+        width = 620
+        return f"{width}x{height}+{(self.screen_w - width) // 2}+10"
+
     def collapse(self) -> None:
         if not self.collapsed:
             self.toggle_expanded()
+
+    def toggle_visibility(self) -> None:
+        if self.visible:
+            self.root.withdraw()
+            self.visible = False
+            self.toggle_button.config(text="U", bg=RED)
+        else:
+            self.root.deiconify()
+            self.root.attributes("-topmost", True)
+            self.visible = True
+            self.toggle_button.config(text="–", bg=PANEL)
 
     def process_events(self) -> None:
         try:
             while True:
                 action, payload = self.events.get_nowait()
-                if action == "toggle":
-                    if self.visible:
-                        self.root.withdraw()
-                        self.visible = False
-                    else:
-                        self.root.deiconify()
-                        self.root.attributes("-topmost", True)
-                        self.visible = True
-                elif action == "reply":
+                if action == "reply":
                     self.reply.config(text=str(payload))
                     self.status.config(text="DESKTOP COMPANION  •  READY")
                     self.busy = False
@@ -203,7 +225,7 @@ class UltronNotch:
             self.events.put(("error", str(exc)[:500]))
 
     def close(self) -> None:
-        keyboard.unhook_all()
+        self.toggle_window.destroy()
         self.root.destroy()
 
     def run(self) -> None:

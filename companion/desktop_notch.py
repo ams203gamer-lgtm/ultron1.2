@@ -38,7 +38,7 @@ class UltronNotch:
         self.root.resizable(False, False)
 
         self.screen_w = self.root.winfo_screenwidth()
-        self.collapsed = False
+        self.collapsed = True
         self.visible = True
         self.events: queue.Queue[tuple[str, object]] = queue.Queue()
         self.busy = False
@@ -61,7 +61,7 @@ class UltronNotch:
 
         tk.Label(top, text="CTRL + ALT + SPACE  VOICE", fg=MUTED, bg=BG, font=("Segoe UI", 7)).pack(side="right", padx=(5, 16))
         self.expand_button = tk.Button(
-            top, text="⌃", command=self.toggle_expanded, bg=PANEL, fg=TEXT,
+            top, text="⌄", command=self.toggle_expanded, bg=PANEL, fg=TEXT,
             activebackground="#283243", activeforeground=TEXT, relief="flat",
             bd=0, font=("Segoe UI", 13), cursor="hand2", width=3,
         )

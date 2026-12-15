@@ -1,0 +1,53 @@
+name: ULTRON VoiceOS mode checks
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [feature/ultron-voiceos-modes]
+
+jobs:
+  python-and-browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+      - name: Install backend validation dependencies
+        run: python -m pip install fastapi python-dotenv openai edge-tts python-multipart
+      - name: Compile backend and Windows voice companion
+        run: python -m compileall -q app companion/voice_companion.py
+      - name: Check browser JavaScript
+        run: node --check app/static/app.js
+
+  windows-scripts:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Parse Windows PowerShell scripts
+        shell: pwsh
+        run: |
+          $files = @(
+            "companion/voice_companion.ps1",
+            "companion/install_voice_mode.ps1",
+            "companion/companion.ps1"
+          )
+          foreach ($file in $files) {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile(
+              (Resolve-Path $file).Path,
+              [ref]$tokens,
+              [ref]$errors
+            ) | Out-Null
+            if ($errors.Count -gt 0) {
+              Write-Host "Syntax errors in $file"
+              $errors | Format-List
+              exit 1
+            }
+          }
+          Write-Host "All ULTRON PowerShell scripts parse successfully."

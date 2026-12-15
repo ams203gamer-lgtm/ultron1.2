@@ -20,7 +20,7 @@ jobs:
       - name: Install backend validation dependencies
         run: python -m pip install fastapi python-dotenv openai edge-tts python-multipart
       - name: Compile backend and Windows voice companion
-        run: python -m compileall -q app companion/voice_companion.py
+        run: python -m compileall -q app companion
       - name: Check browser JavaScript
         run: node --check app/static/app.js
 
@@ -34,6 +34,8 @@ jobs:
           $files = @(
             "companion/voice_companion.ps1",
             "companion/install_voice_mode.ps1",
+            "companion/desktop_notch.ps1",
+            "companion/install_desktop_mode.ps1",
             "companion/companion.ps1"
           )
           foreach ($file in $files) {

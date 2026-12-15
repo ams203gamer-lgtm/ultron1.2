@@ -2,10 +2,14 @@ from __future__ import annotations
 
 import ctypes
 import logging
+import os
+import queue
+import threading
 import tkinter as tk
 from pathlib import Path
 
 import keyboard
+import requests
 
 ROOT = Path(__file__).resolve().parent
 logging.basicConfig(
@@ -14,66 +18,176 @@ logging.basicConfig(
     format="%(asctime)s %(levelname)s %(message)s",
 )
 
-BG = "#09090d"
+BG = "#11151d"
+PANEL = "#171d28"
 RED = "#ff2948"
-TEXT = "#f4f4f7"
-MUTED = "#a5a5b2"
+TEXT = "#f5f7fb"
+MUTED = "#a7b0c0"
+SERVER = os.environ.get("ULTRON_SERVER", "").rstrip("/")
+TOKEN = os.environ.get("ULTRON_TOKEN", "")
 
 
 class UltronNotch:
     def __init__(self) -> None:
         self.root = tk.Tk()
-        self.root.title("ULTRON Desktop Notch")
+        self.root.title("ULTRON Desktop Assistant")
         self.root.overrideredirect(True)
         self.root.attributes("-topmost", True)
+        self.root.attributes("-alpha", 0.96)
         self.root.configure(bg=BG)
-        self.root.geometry("520x48+0+8")
         self.root.resizable(False, False)
 
-        screen_w = self.root.winfo_screenwidth()
-        self.root.geometry(f"520x48+{(screen_w - 520) // 2}+8")
-
-        outer = tk.Frame(self.root, bg=BG, highlightbackground=RED, highlightthickness=1)
-        outer.pack(fill="both", expand=True)
-        self.dot = tk.Label(outer, text="●", fg=RED, bg=BG, font=("Segoe UI", 11))
-        self.dot.pack(side="left", padx=(14, 7))
-        self.status = tk.Label(
-            outer, text="ULTRON  •  DESKTOP COMPANION ONLINE",
-            fg=TEXT, bg=BG, font=("Segoe UI Semibold", 9),
-        )
-        self.status.pack(side="left", padx=4)
-        self.hint = tk.Label(
-            outer, text="Ctrl+Alt+O  HIDE / SHOW",
-            fg=MUTED, bg=BG, font=("Segoe UI", 8),
-        )
-        self.hint.pack(side="right", padx=14)
-
-        self.root.bind("<Button-1>", self._clicked)
-        self.root.bind("<Escape>", lambda _event: self.hide())
+        self.screen_w = self.root.winfo_screenwidth()
+        self.collapsed = False
         self.visible = True
-        keyboard.add_hotkey("ctrl+alt+o", self.toggle, suppress=False, trigger_on_release=True)
-        self.root.protocol("WM_DELETE_WINDOW", self.close)
-        self.root.after(250, self._keep_on_top)
+        self.events: queue.Queue[tuple[str, object]] = queue.Queue()
+        self.busy = False
 
-    def _keep_on_top(self) -> None:
+        self.outer = tk.Frame(self.root, bg=BG, highlightbackground="#75404c", highlightthickness=1, bd=0)
+        self.outer.pack(fill="both", expand=True)
+
+        top = tk.Frame(self.outer, bg=BG, height=58)
+        top.pack(fill="x")
+        top.pack_propagate(False)
+        tk.Label(top, text="●", fg=RED, bg=BG, font=("Segoe UI", 13)).pack(side="left", padx=(17, 9))
+
+        title_box = tk.Frame(top, bg=BG)
+        title_box.pack(side="left", fill="y")
+        tk.Label(title_box, text="ULTRON", fg=TEXT, bg=BG, font=("Segoe UI Semibold", 10)).pack(anchor="w", pady=(10, 0))
+        self.status = tk.Label(title_box, text="DESKTOP COMPANION  •  READY", fg=MUTED, bg=BG, font=("Segoe UI", 7))
+        self.status.pack(anchor="w")
+
+        tk.Label(top, text="CTRL + ALT + SPACE  VOICE", fg=MUTED, bg=BG, font=("Segoe UI", 7)).pack(side="right", padx=(5, 16))
+        self.expand_button = tk.Button(
+            top, text="⌃", command=self.toggle_expanded, bg=PANEL, fg=TEXT,
+            activebackground="#283243", activeforeground=TEXT, relief="flat",
+            bd=0, font=("Segoe UI", 13), cursor="hand2", width=3,
+        )
+        self.expand_button.pack(side="right", padx=8)
+
+        self.body = tk.Frame(self.outer, bg=BG, padx=14, pady=(0, 13))
+        self.reply = tk.Label(
+            self.body, text="Good to see you, Sir. Type a command or question below.",
+            fg=TEXT, bg=PANEL, justify="left", anchor="nw", wraplength=560,
+            padx=13, pady=11, font=("Segoe UI", 9),
+        )
+        self.reply.pack(fill="both", expand=True, pady=(0, 10))
+
+        compose = tk.Frame(self.body, bg=PANEL, highlightbackground="#394657", highlightthickness=1, padx=8, pady=6)
+        compose.pack(fill="x")
+        self.entry = tk.Entry(compose, bg=PANEL, fg=TEXT, insertbackground=RED, relief="flat", bd=0, font=("Segoe UI", 10))
+        self.entry.pack(side="left", fill="x", expand=True, padx=(5, 8))
+        self.entry.bind("<Return>", lambda _event: self.send_message())
+        self.send_button = tk.Button(
+            compose, text="SEND  ➤", command=self.send_message, bg=RED,
+            fg="white", activebackground="#d91e3b", activeforeground="white",
+            relief="flat", bd=0, padx=13, pady=7,
+            font=("Segoe UI Semibold", 8), cursor="hand2",
+        )
+        self.send_button.pack(side="right")
+
+        self.root.geometry(self._geometry(58))
+        self.root.bind("<Escape>", lambda _event: self.collapse())
+        self.root.protocol("WM_DELETE_WINDOW", self.close)
+        self.root.after(250, self.apply_windows_glass)
+        self.root.after(100, self.process_events)
+        self.root.after(1500, self.keep_on_top)
+
+        keyboard.add_hotkey("ctrl+alt+o", lambda: self.events.put(("toggle", None)), suppress=False, trigger_on_release=True)
+
+    def _geometry(self, height: int) -> str:
+        width = 620
+        return f"{width}x{height}+{(self.screen_w - width) // 2}+10"
+
+    def apply_windows_glass(self) -> None:
+        try:
+            hwnd = self.root.winfo_id()
+            # Windows 11 system backdrop and rounded-corner preferences.
+            value = ctypes.c_int(3)
+            ctypes.windll.dwmapi.DwmSetWindowAttribute(hwnd, 38, ctypes.byref(value), ctypes.sizeof(value))
+            corner = ctypes.c_int(2)
+            ctypes.windll.dwmapi.DwmSetWindowAttribute(hwnd, 33, ctypes.byref(corner), ctypes.sizeof(corner))
+        except Exception:
+            logging.info("Native glass backdrop unavailable; using translucent fallback.")
+
+    def keep_on_top(self) -> None:
         if self.visible:
             self.root.attributes("-topmost", True)
-        self.root.after(1500, self._keep_on_top)
+        self.root.after(1500, self.keep_on_top)
 
-    def _clicked(self, _event=None) -> None:
-        self.status.config(text="ULTRON  •  READY FOR VOICE COMMANDS")
+    def toggle_expanded(self) -> None:
+        self.collapsed = not self.collapsed
+        if self.collapsed:
+            self.body.pack_forget()
+            self.root.geometry(self._geometry(58))
+            self.expand_button.config(text="⌄")
+        else:
+            self.body.pack(fill="both", expand=True)
+            self.root.geometry(self._geometry(258))
+            self.expand_button.config(text="⌃")
+            self.entry.focus_set()
 
-    def hide(self) -> None:
-        self.root.withdraw()
-        self.visible = False
+    def collapse(self) -> None:
+        if not self.collapsed:
+            self.toggle_expanded()
 
-    def show(self) -> None:
-        self.root.deiconify()
-        self.root.attributes("-topmost", True)
-        self.visible = True
+    def process_events(self) -> None:
+        try:
+            while True:
+                action, payload = self.events.get_nowait()
+                if action == "toggle":
+                    if self.visible:
+                        self.root.withdraw()
+                        self.visible = False
+                    else:
+                        self.root.deiconify()
+                        self.root.attributes("-topmost", True)
+                        self.visible = True
+                elif action == "reply":
+                    self.reply.config(text=str(payload))
+                    self.status.config(text="DESKTOP COMPANION  •  READY")
+                    self.busy = False
+                    self.send_button.config(state="normal", text="SEND  ➤")
+                elif action == "error":
+                    self.reply.config(text="I couldn't reach ULTRON. " + str(payload))
+                    self.status.config(text="CONNECTION ERROR")
+                    self.busy = False
+                    self.send_button.config(state="normal", text="SEND  ➤")
+        except queue.Empty:
+            pass
+        self.root.after(100, self.process_events)
 
-    def toggle(self) -> None:
-        self.root.after(0, self.show if not self.visible else self.hide)
+    def send_message(self) -> None:
+        message = self.entry.get().strip()
+        if not message or self.busy:
+            return
+        if not SERVER or not TOKEN:
+            self.reply.config(text="ULTRON connection settings are missing. Restart the desktop companion from its PowerShell launcher.")
+            self.status.config(text="NOT CONNECTED")
+            return
+        self.busy = True
+        self.entry.delete(0, "end")
+        self.reply.config(text="ULTRON is thinking…")
+        self.status.config(text="PROCESSING REQUEST")
+        self.send_button.config(state="disabled", text="WAIT…")
+        threading.Thread(target=self.ask_ultron, args=(message,), daemon=True).start()
+
+    def ask_ultron(self, message: str) -> None:
+        try:
+            response = requests.post(
+                SERVER + "/api/chat",
+                json={"message": message},
+                headers={"X-ULTRON-TOKEN": TOKEN},
+                timeout=(10, 120),
+            )
+            response.raise_for_status()
+            data = response.json()
+            answer = str(data.get("reply", "")).strip() or "I couldn't prepare a response."
+            self.events.put(("reply", answer[:6000]))
+            logging.info("Desktop text chat completed.")
+        except Exception as exc:
+            logging.exception("Desktop text chat failed.")
+            self.events.put(("error", str(exc)[:500]))
 
     def close(self) -> None:
         keyboard.unhook_all()
@@ -84,8 +198,11 @@ class UltronNotch:
 
 
 if __name__ == "__main__":
-    # Prevent multiple notch windows.
-    mutex = ctypes.windll.kernel32.CreateMutexW(None, True, "Local\\ULTRONDesktopNotch")
-    if ctypes.windll.kernel32.GetLastError() == 183:
-        raise SystemExit(0)
-    UltronNotch().run()
+    try:
+        mutex = ctypes.windll.kernel32.CreateMutexW(None, True, "Local\\ULTRONDesktopNotch")
+        if ctypes.windll.kernel32.GetLastError() == 183:
+            raise SystemExit(0)
+        UltronNotch().run()
+    except Exception:
+        logging.exception("ULTRON desktop notch failed to start.")
+        raise

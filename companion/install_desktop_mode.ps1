@@ -2,7 +2,7 @@
 $ErrorActionPreference = "Stop"
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $target = "E:\ULTRON-Companion"
-$base = "https://raw.githubusercontent.com/ams203gamer-lgtm/ultron1.2/feature/desktop-notch-cursor-scan/companion"
+$base = "https://raw.githubusercontent.com/ams203gamer-lgtm/ultron1.2/feature/glass-notch-text-chat/companion"
 foreach ($name in @("server.txt", "token.dpapi")) {
     if (-not (Test-Path -LiteralPath (Join-Path $target $name) -PathType Leaf)) {
         throw "Missing $target\$name. Keep your existing Windows companion credentials in place."
@@ -44,6 +44,9 @@ $notchShortcut.WindowStyle = 7
 $notchShortcut.Description = "ULTRON always-on desktop notch"
 $notchShortcut.Save()
 
+Write-Host "Stopping any older ULTRON desktop notch instance ..."
+Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like "*desktop_notch.py*" } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+Start-Sleep -Milliseconds 700
 Write-Host "Starting ULTRON desktop notch ..."
 Start-Process -FilePath $notchShortcut.TargetPath -ArgumentList $notchShortcut.Arguments -WorkingDirectory $target -WindowStyle Hidden
 Write-Host "Starting ULTRON voice companion ..."

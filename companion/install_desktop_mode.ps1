@@ -2,7 +2,7 @@
 $ErrorActionPreference = "Stop"
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $target = "E:\ULTRON-Companion"
-$base = "https://raw.githubusercontent.com/ams203gamer-lgtm/ultron1.2/feature/glass-notch-text-chat/companion"
+$base = "https://raw.githubusercontent.com/ams203gamer-lgtm/ultron1.2/main/companion"
 foreach ($name in @("server.txt", "token.dpapi")) {
     if (-not (Test-Path -LiteralPath (Join-Path $target $name) -PathType Leaf)) {
         throw "Missing $target\$name. Keep your existing Windows companion credentials in place."

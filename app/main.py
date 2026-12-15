@@ -213,7 +213,7 @@ def api_voice_edit(req: VoiceEditRequest,
                 },
             ],
             temperature=0.2,
-            max_tokens=3000,
+            max_completion_tokens=3000,
         )
         replacement = (response.choices[0].message.content or "").strip()
         if not replacement:

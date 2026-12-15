@@ -377,3 +377,59 @@ async function runSelfHealingCheck() {
 }
 setTimeout(runSelfHealingCheck, 5000);
 setInterval(runSelfHealingCheck, 60000);
+
+
+// Instagram Creator Manager UI. All actions use the authenticated ULTRON API.
+(function initInstagramManager(){
+  const byId = id => document.getElementById(id);
+  const panel = byId("instagramPanel");
+  const quick = byId("instagramQuick");
+  if (!panel || !quick) return;
+  quick.addEventListener("click", () => { panel.hidden = !panel.hidden; });
+  byId("instagramClose")?.addEventListener("click", () => { panel.hidden = true; });
+  const status = byId("instagramStatusText");
+  const publishStatus = byId("instagramPublishText");
+  const setText = (node, value) => { if (node) node.textContent = value; };
+  byId("instagramStatus")?.addEventListener("click", async () => {
+    setText(status, "Checking saved Instagram credential…");
+    try {
+      const data = await api("/api/instagram/status");
+      setText(status, data.connected
+        ? "Credential configured (" + (data.credential_source || "encrypted database") + "). Account verification is still required."
+        : "Instagram is not connected.");
+    } catch (error) { setText(status, "Connection check failed: " + error.message); }
+  });
+  byId("instagramVerify")?.addEventListener("click", async () => {
+    setText(status, "Verifying account with Meta…");
+    try {
+      const data = await api("/api/instagram/verify");
+      setText(status, data.verified
+        ? "Verified @" + data.username + " · account " + data.account_id + ". " + data.note
+        : "Meta did not verify the account.");
+    } catch (error) { setText(status, "Verification failed: " + error.message); }
+  });
+  byId("instagramInsights")?.addEventListener("click", async () => {
+    setText(status, "Loading weekly Instagram insights…");
+    try {
+      const data = await api("/api/instagram/insights?period=week");
+      setText(status, "Weekly insights: " + JSON.stringify(data));
+    } catch (error) { setText(status, "Insights unavailable: " + error.message); }
+  });
+  byId("instagramPublish")?.addEventListener("click", async () => {
+    const videoUrl = byId("instagramVideoUrl")?.value.trim();
+    const caption = byId("instagramCaption")?.value || "";
+    if (!videoUrl) { setText(publishStatus, "Enter a publicly accessible MP4 URL first."); return; }
+    let parsed;
+    try { parsed = new URL(videoUrl); } catch (_) { setText(publishStatus, "Enter a valid HTTPS video URL."); return; }
+    if (parsed.protocol !== "https:") { setText(publishStatus, "Only HTTPS video URLs are accepted."); return; }
+    const approved = window.confirm("Publish this Reel to Instagram now? This will make it public according to your account settings.");
+    if (!approved) { setText(publishStatus, "Publishing cancelled. Nothing was posted."); return; }
+    setText(publishStatus, "Sending Reel to Meta. Keep this page open while processing…");
+    try {
+      const data = await api("/api/instagram/publish/reel", {method:"POST", body:JSON.stringify({video_url:videoUrl, caption, share_to_feed:true, confirm:true})});
+      setText(publishStatus, data.published
+        ? "Instagram confirmed publication. Media ID: " + data.media_id
+        : "Meta did not confirm publication.");
+    } catch (error) { setText(publishStatus, "Publishing failed: " + error.message); }
+  });
+})();

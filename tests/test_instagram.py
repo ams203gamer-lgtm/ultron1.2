@@ -108,10 +108,10 @@ class InstagramCredentialTests(unittest.TestCase):
             {"status_code": "FINISHED", "status": "Finished"},
             {"id": "media-456"},
         ]
-        with patch.object(instagram, "META_INSTAGRAM_ACCOUNT_ID", "17841453731951280"), \\
-             patch.object(instagram, "_graph_call", side_effect=responses) as graph, \\
-             patch.object(config, "TOKEN", "ultron-test-token"):
-            result = instagram.instagram_publish_reel(request, x_ultron_token="ultron-test-token")
+        with patch.object(instagram, "META_INSTAGRAM_ACCOUNT_ID", "17841453731951280"):
+            with patch.object(instagram, "_graph_call", side_effect=responses) as graph:
+                with patch.object(config, "TOKEN", "ultron-test-token"):
+                    result = instagram.instagram_publish_reel(request, x_ultron_token="ultron-test-token")
         self.assertTrue(result["published"])
         self.assertEqual(result["media_id"], "media-456")
         self.assertEqual(graph.call_count, 3)
@@ -119,10 +119,10 @@ class InstagramCredentialTests(unittest.TestCase):
         self.assertEqual(graph.call_args_list[2].args[1], "17841453731951280/media_publish")
 
     def test_insights_calls_graph_api_with_configured_account(self):
-        with patch.object(instagram, "META_INSTAGRAM_ACCOUNT_ID", "17841453731951280"), \\
-             patch.object(instagram, "_graph_call", return_value={"data": []}) as graph, \\
-             patch.object(config, "TOKEN", "ultron-test-token"):
-            result = instagram.instagram_insights(period="day", x_ultron_token="ultron-test-token")
+        with patch.object(instagram, "META_INSTAGRAM_ACCOUNT_ID", "17841453731951280"):
+            with patch.object(instagram, "_graph_call", return_value={"data": []}) as graph:
+                with patch.object(config, "TOKEN", "ultron-test-token"):
+                    result = instagram.instagram_insights(period="day", x_ultron_token="ultron-test-token")
         self.assertEqual(result, {"data": []})
         self.assertEqual(graph.call_args.args[1], "17841453731951280/insights")
 

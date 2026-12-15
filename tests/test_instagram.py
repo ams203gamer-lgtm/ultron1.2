@@ -1,3 +1,5 @@
+import io
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -51,6 +53,37 @@ class InstagramCredentialTests(unittest.TestCase):
         with instagram._db() as db:
             stored = db.execute("SELECT encrypted_token FROM meta_credentials WHERE provider='instagram'").fetchone()[0]
         self.assertNotIn(b"another-secret-token", bytes(stored))
+
+
+    def test_environment_suat_takes_precedence_without_exposing_it(self):
+        token = "render-secret-suat"
+        with patch.object(instagram, "META_INSTAGRAM_ACCESS_TOKEN", token):
+            self.assertEqual(instagram.get_instagram_access_token(), token)
+            with patch.object(config, "TOKEN", "ultron-test-token"):
+                status = instagram.instagram_status(x_ultron_token="ultron-test-token")
+        self.assertTrue(status["connected"])
+        self.assertFalse(status["verified"])
+        self.assertNotIn(token, str(status))
+        self.assertNotIn("access_token", status)
+
+    def test_verify_checks_configured_instagram_account(self):
+        payload = json.dumps({"id": "17841453731951280", "username": "whatifyou98"}).encode()
+        class FakeResponse(io.BytesIO):
+            def __enter__(self):
+                return self
+            def __exit__(self, *args):
+                self.close()
+        def fake_urlopen(request, timeout=20):
+            self.assertEqual(request.get_header("Authorization"), "Bearer render-secret-suat")
+            self.assertIn("17841453731951280", request.full_url)
+            return FakeResponse(payload)
+        with patch.object(instagram, "META_INSTAGRAM_ACCESS_TOKEN", "render-secret-suat"), \
+             patch.object(instagram, "META_INSTAGRAM_ACCOUNT_ID", "17841453731951280"), \
+             patch.object(instagram, "urlopen", side_effect=fake_urlopen), \
+             patch.object(config, "TOKEN", "ultron-test-token"):
+            result = instagram.instagram_verify(x_ultron_token="ultron-test-token")
+        self.assertTrue(result["verified"])
+        self.assertEqual(result["username"], "whatifyou98")
 
 
 if __name__ == "__main__":

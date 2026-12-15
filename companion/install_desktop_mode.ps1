@@ -48,7 +48,15 @@ Write-Host "Stopping any older ULTRON desktop notch instance ..."
 Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like "*desktop_notch.py*" } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 Start-Sleep -Milliseconds 700
 Write-Host "Starting ULTRON desktop notch ..."
-Start-Process -FilePath $notchShortcut.TargetPath -ArgumentList $notchShortcut.Arguments -WorkingDirectory $target -WindowStyle Hidden
+$notchProcess = Start-Process -FilePath $notchShortcut.TargetPath -ArgumentList $notchShortcut.Arguments -WorkingDirectory $target -WindowStyle Hidden -PassThru
+Start-Sleep -Seconds 3
+$notchProcess.Refresh()
+if ($notchProcess.HasExited) {
+    $log = Join-Path $target "desktop_notch.log"
+    if (Test-Path $log) { Get-Content $log -Tail 35 }
+    throw "The ULTRON notch exited during startup. See $log for details."
+}
+Write-Host "ULTRON notch process is running. A small red U button stays at the top-right to hide/show the notch."
 Write-Host "Starting ULTRON voice companion ..."
 Start-Process -FilePath $voiceShortcut.TargetPath -ArgumentList $voiceShortcut.Arguments -WorkingDirectory $target -WindowStyle Hidden
-Write-Host "Installed. The notch stays above normal windows. Ctrl+Alt+O hides/shows it."
+Write-Host "Installed. The notch will start with Windows. Use the red U button on-screen to show or hide it."

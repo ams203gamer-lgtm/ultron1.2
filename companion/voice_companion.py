@@ -152,6 +152,7 @@ class VoiceCompanion:
         target = foreground_window()
         selected = ""
         previous_clipboard = ""
+        selection_captured = False
         try:
             if mode == "edit":
                 if not message_box(
@@ -162,8 +163,11 @@ class VoiceCompanion:
                     return
                 focus_window(target)
                 selected, previous_clipboard = copy_selected_text()
+                selection_captured = True
             with self.state_lock:
                 if self.mode is not None or self.busy:
+                    if selection_captured:
+                        restore_clipboard(previous_clipboard)
                     return
                 self.mode = mode
                 self.target_window = target
@@ -188,7 +192,7 @@ class VoiceCompanion:
             with self.state_lock:
                 self.mode = None
                 self.stream = None
-            if mode == "edit":
+            if mode == "edit" and selection_captured:
                 restore_clipboard(previous_clipboard)
             logger.exception("Could not start microphone capture.")
             message_box("Could not start voice capture.\n\n" + str(exc) + "\n\nCheck Windows microphone permission and the default input device.", "ULTRON Voice")

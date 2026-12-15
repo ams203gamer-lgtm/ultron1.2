@@ -3,5 +3,6 @@ keyboard>=0.13.5
 numpy>=2.0
 pyperclip>=1.9
 pyttsx3>=2.99
+pywinauto>=0.6.9
 requests>=2.32
 sounddevice>=0.5.1

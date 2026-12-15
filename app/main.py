@@ -7,7 +7,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 import edge_tts
 from openai import OpenAI
-from .config import ROOT, TOKEN, OPENAI_API_KEY, OPENAI_MODEL, GROQ_VISION_MODEL, GROQ_STT_MODEL, EDGE_TTS_VOICE, WORKSPACE
+from .config import ROOT, TOKEN, OPENAI_API_KEY, OPENAI_MODEL, GROQ_VISION_MODEL, EDGE_TTS_VOICE, WORKSPACE
 from .memory import init_db, recent_messages, clear_memory
 from .assistant import chat
 from .actions import open_app, list_workspace, create_folder, rename_item, copy_item, move_item, delete_item
@@ -149,38 +149,6 @@ def api_chat(req: ChatRequest, x_ultron_token: str | None = Header(default=None)
         return {"reply": chat(req.message)}
     except Exception as e:
         raise HTTPException(500, str(e))
-
-@app.post("/api/voice/transcribe")
-async def api_voice_transcribe(file: UploadFile = File(...),
-                               x_ultron_token: str | None = Header(default=None)):
-    authorize(x_ultron_token)
-    if not OPENAI_API_KEY:
-        raise HTTPException(503, "Voice transcription requires GROQ_API_KEY on the server.")
-    allowed_types = {
-        "audio/wav", "audio/x-wav", "audio/webm", "audio/mp4",
-        "audio/mpeg", "audio/ogg", "audio/flac", "audio/x-flac",
-    }
-    content_type = (file.content_type or "").lower()
-    if content_type not in allowed_types:
-        raise HTTPException(415, "Upload a supported audio recording (WAV, WebM, MP3, M4A, OGG, or FLAC).")
-    audio_data = await file.read(24 * 1024 * 1024 + 1)
-    if not audio_data:
-        raise HTTPException(400, "The audio recording is empty.")
-    if len(audio_data) > 24 * 1024 * 1024:
-        raise HTTPException(413, "Voice recordings must be 24 MB or smaller.")
-    try:
-        client = OpenAI(api_key=OPENAI_API_KEY, base_url="https://api.groq.com/openai/v1")
-        transcription = client.audio.transcriptions.create(
-            model=GROQ_STT_MODEL,
-            file=(Path(file.filename or "ultron-voice.wav").name, audio_data, content_type),
-            prompt="Transcribe accurately in the language spoken. Preserve English, Hindi, and Hinglish words and names; do not translate.",
-            response_format="json",
-            temperature=0.0,
-        )
-        return {"text": (transcription.text or "").strip(), "model": GROQ_STT_MODEL}
-    except Exception:
-        raise HTTPException(502, "Groq could not transcribe this recording. Check the audio and server API configuration.")
-
 
 @app.post("/api/voice/edit")
 def api_voice_edit(req: VoiceEditRequest,

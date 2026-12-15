@@ -44,6 +44,47 @@ $notchShortcut.WindowStyle = 7
 $notchShortcut.Description = "ULTRON always-on desktop notch"
 $notchShortcut.Save()
 
+# Create a recognizable ULTRON desktop app icon and a launch shortcut.
+$desktop = [Environment]::GetFolderPath("Desktop")
+$iconPath = Join-Path $target "ultron.ico"
+try {
+    Add-Type -AssemblyName System.Drawing
+    $bmp = New-Object System.Drawing.Bitmap 64, 64
+    $gfx = [System.Drawing.Graphics]::FromImage($bmp)
+    $gfx.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
+    $gfx.Clear([System.Drawing.Color]::FromArgb(10, 14, 22))
+    $pen = New-Object System.Drawing.Pen ([System.Drawing.Color]::FromArgb(255, 35, 55), 3)
+    $gfx.DrawEllipse($pen, 5, 5, 54, 54)
+    $font = New-Object System.Drawing.Font("Segoe UI", 35, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
+    $brush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, 55, 65))
+    $format = New-Object System.Drawing.StringFormat
+    $format.Alignment = [System.Drawing.StringAlignment]::Center
+    $format.LineAlignment = [System.Drawing.StringAlignment]::Center
+    $gfx.DrawString("U", $font, $brush, (New-Object System.Drawing.RectangleF(0, 0, 64, 64)), $format)
+    $hIcon = $bmp.GetHicon()
+    $icon = [System.Drawing.Icon]::FromHandle($hIcon)
+    $stream = [System.IO.File]::Open($iconPath, [System.IO.FileMode]::Create)
+    $icon.Save($stream)
+    $stream.Dispose()
+    $icon.Dispose()
+    [void][System.Runtime.InteropServices.Marshal]::Release($hIcon)
+    $gfx.Dispose(); $bmp.Dispose(); $pen.Dispose(); $font.Dispose(); $brush.Dispose(); $format.Dispose()
+} catch {
+    Write-Warning "Could not generate the custom ULTRON icon: $($_.Exception.Message)"
+    $iconPath = "$env:SystemRoot\System32\shell32.dll,220"
+}
+
+$desktopShortcutPath = Join-Path $desktop "ULTRON.lnk"
+$desktopShortcut = $shell.CreateShortcut($desktopShortcutPath)
+$desktopShortcut.TargetPath = Join-Path $env:SystemRoot "System32\WindowsPowerShell\v1.0\powershell.exe"
+$desktopShortcut.Arguments = '-NoProfile -ExecutionPolicy Bypass -File "' + $target + '\desktop_notch.ps1"'
+$desktopShortcut.WorkingDirectory = $target
+$desktopShortcut.WindowStyle = 7
+$desktopShortcut.Description = "Launch ULTRON desktop assistant"
+$desktopShortcut.IconLocation = $iconPath
+$desktopShortcut.Save()
+Write-Host "Created the ULTRON app icon on your Desktop: $desktopShortcutPath"
+
 Write-Host "Stopping any older ULTRON desktop notch instance ..."
 Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like "*desktop_notch.py*" } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 Start-Sleep -Milliseconds 700

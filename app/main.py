@@ -1,7 +1,7 @@
 import base64
 import tempfile
 from pathlib import Path
-from fastapi import FastAPI, Header, HTTPException, UploadFile, File
+from fastapi import FastAPI, Header, HTTPException, UploadFile, File, Form
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -15,13 +15,22 @@ from .research import search_web
 from .video import render_short
 from .youtube import upload_private
 from .companion import enqueue_command, claim_next_command, finish_command, read_command
+from .desktop import router as desktop_router
+from .self_healing import health_report, retry_transient
+from .youtube_growth import growth_playbook
+from .knowledge import init_knowledge_db, save_research, search_knowledge, knowledge_stats
+from .instagram import router as instagram_router, init_meta_db
 
 app = FastAPI(title="ULTRON AI", version="0.1.0")
 app.mount("/static", StaticFiles(directory=ROOT / "app" / "static"), name="static")
+app.include_router(desktop_router)
+app.include_router(instagram_router)
 
 @app.on_event("startup")
 def startup():
     init_db()
+    init_knowledge_db()
+    init_meta_db()
 
 def authorize(x_ultron_token: str | None):
     if not TOKEN:
@@ -56,6 +65,10 @@ class VideoRequest(BaseModel):
 class SearchRequest(BaseModel):
     query: str = Field(min_length=2, max_length=500)
 
+class LearnRequest(BaseModel):
+    query: str = Field(min_length=2, max_length=300)
+    max_results: int = Field(default=8, ge=1, le=10)
+
 class CompanionCommandRequest(BaseModel):
     action: str
     app: str | None = None
@@ -64,13 +77,18 @@ class CompanionCommandRequest(BaseModel):
 
 class CompanionResultRequest(BaseModel):
     status: str
-    message: str = ""
+    message: str = Field(default="", max_length=500000)
 
 class UploadRequest(BaseModel):
     video: str
     title: str = Field(min_length=1, max_length=100)
     description: str = ""
     tags: list[str] = []
+
+@app.get("/api/health/self-healing")
+def self_healing_status(repair: bool = False, x_ultron_token: str | None = Header(default=None)):
+    authorize(x_ultron_token)
+    return health_report(repair=repair)
 
 @app.get("/api/status")
 def status(x_ultron_token: str | None = Header(default=None)):
@@ -122,7 +140,7 @@ def companion_next(x_ultron_token: str | None = Header(default=None)):
 @app.get("/api/companion/commands/{command_id}")
 def companion_command_status(command_id: str, x_ultron_token: str | None = Header(default=None)):
     authorize(x_ultron_token)
-    result = read_command(command_id)
+    result = read_command(command_id, consume=True)
     if result is None:
         raise HTTPException(404, "Command not found.")
     return result
@@ -133,7 +151,7 @@ def companion_command_result(command_id: str, req: CompanionResultRequest,
     authorize(x_ultron_token)
     if req.status not in ("completed", "failed"):
         raise HTTPException(400, "Result status must be completed or failed.")
-    result = finish_command(command_id, req.status, req.message[:1000])
+    result = finish_command(command_id, req.status, req.message[:500000])
     if result is None:
         raise HTTPException(404, "Command not found or no longer running.")
     return result
@@ -222,6 +240,29 @@ def api_research(req: SearchRequest, x_ultron_token: str | None = Header(default
     except Exception as e:
         raise HTTPException(500, str(e))
 
+@app.post("/api/research/learn")
+def api_research_learn(req: LearnRequest, x_ultron_token: str | None = Header(default=None)):
+    authorize(x_ultron_token)
+    try:
+        results = search_web(req.query, max_results=req.max_results)
+        stored = save_research(req.query, results)
+        return {"query": req.query, "stored": stored, "sources": results,
+                "note": "Saved public search-result snippets with source URLs and timestamps; full article text is not crawled in this version."}
+    except Exception as e:
+        raise HTTPException(502, f"Web research failed: {e}")
+
+@app.get("/api/knowledge")
+def api_knowledge(query: str = "", x_ultron_token: str | None = Header(default=None)):
+    authorize(x_ultron_token)
+    if query.strip():
+        return {"results": search_knowledge(query.strip()), "stats": knowledge_stats()}
+    return knowledge_stats()
+
+@app.get("/api/youtube/growth-playbook")
+def api_youtube_growth_playbook(x_ultron_token: str | None = Header(default=None)):
+    authorize(x_ultron_token)
+    return growth_playbook()
+
 @app.post("/api/video/short")
 def api_short(req: VideoRequest, x_ultron_token: str | None = Header(default=None)):
     authorize(x_ultron_token)
@@ -241,6 +282,7 @@ def api_upload(req: UploadRequest, x_ultron_token: str | None = Header(default=N
 
 @app.post("/api/vision")
 async def api_vision(file: UploadFile = File(...),
+                     question: str = Form(default="Describe this image and answer what is visibly present. Do not infer sensitive traits."),
                      x_ultron_token: str | None = Header(default=None)):
     authorize(x_ultron_token)
     if not OPENAI_API_KEY:
@@ -258,14 +300,14 @@ async def api_vision(file: UploadFile = File(...),
     encoded = base64.b64encode(data).decode("ascii")
     client = OpenAI(api_key=OPENAI_API_KEY, base_url="https://api.groq.com/openai/v1")
     try:
-        response = client.chat.completions.create(
+        response = retry_transient(lambda: client.chat.completions.create(
             model=GROQ_VISION_MODEL,
             messages=[{"role": "user", "content": [
-                {"type": "text", "text": "Describe this image and answer what is visibly present. Do not infer sensitive traits."},
+                {"type": "text", "text": question[:2000]},
                 {"type": "image_url", "image_url": {"url": f"data:{mime};base64,{encoded}"}}
             ]}],
             max_completion_tokens=1024
-        )
+        ))
         analysis = response.choices[0].message.content or "I could not analyze this image."
         return {"analysis": analysis}
     except Exception as exc:

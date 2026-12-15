@@ -64,22 +64,156 @@ async function waitForCompanionCommand(id){
   }
   addMessage("The command is still waiting. Check that your Windows companion is running.");
 }
+async function runNaturalPcCommand(text){
+ const match=text.match(/^(?:please\s+)?(?:open|launch|start)\s+(?:the\s+)?(notepad|calculator|calc|file explorer|explorer)(?:\s+on\s+my\s+(?:windows\s+)?(?:laptop|pc|computer))?[.! ]*$/i);
+ if(!match)return false;
+ const requested=match[1].toLowerCase();
+ const app=requested==="calculator"||requested==="calc"?"calc.exe":requested==="file explorer"||requested==="explorer"?"explorer.exe":"notepad.exe";
+ const label=app==="notepad.exe"?"Notepad":app==="calc.exe"?"Calculator":"File Explorer";
+ addMessage(text,"user");
+ if(!window.confirm("Allow ULTRON to open "+label+" on your paired Windows laptop?")) {
+  addMessage("Cancelled. No Windows command was sent.");
+  return true;
+ }
+ try{
+  const queued=await api("/api/companion/commands",{method:"POST",body:JSON.stringify({action:"open_app",app})});
+  addMessage(label+" launch request queued. Waiting for your Windows companion…");
+  await waitForCompanionCommand(queued.command_id);
+ }catch(error){
+  addMessage("Could not send the Windows command: "+error.message);
+ }
+ return true;
+}
 async function runCommand(raw){const first=raw.trim();
+ if(await runNaturalPcCommand(first))return true;
  if(/^(?:please\s+)?(?:open|go to|launch|visit)\s+(?:www\.)?youtube(?:\.com)?(?:\/.*)?[.! ]*$/i.test(first)){
   addMessage(first,"user");
   showOpenWebsiteButton("https://www.youtube.com/","YouTube");
   return true;
  }
  const space=first.indexOf(" ");const cmd=(space<0?first:first.slice(0,space)).toLowerCase();const arg=space<0?"":first.slice(space+1).trim();
+ if(cmd==="/learn"){if(!arg)throw Error("Usage: /learn topic to research and save");addMessage("Researching and saving knowledge: "+arg,"user");const d=await api("/api/research/learn",{method:"POST",body:JSON.stringify({query:arg,max_results:8})});const lines=(d.sources||[]).map((s,i)=>(i+1)+". "+(s.title||"Untitled")+"\\n"+s.url+"\\n"+(s.snippet||"")).join("\\n\\n");addMessage("ULTRON KNOWLEDGE EXPANSION\\nSaved: "+d.stored.saved+" | Updated: "+d.stored.updated+" | Skipped: "+d.stored.skipped+"\\n\\n"+lines+"\\n\\n"+d.note);return true}
+ if(cmd==="/knowledge"){const d=await api("/api/knowledge");addMessage("ULTRON KNOWLEDGE BASE\\nRecords: "+d.documents+"\\nLast research: "+(d.last_research_at||"Never")+"\\nTopics: "+(d.topics||[]).map(x=>x.topic+" ("+x.count+")").join(", "));return true}
  if(cmd==="/search"){if(!arg)throw Error("Usage: /search your search terms");addMessage("Searching the web for: "+arg,"user");await runSearch(arg);return true}
  if(cmd==="/open"){if(!arg)throw Error("Usage: /open notepad.exe");addMessage("Open app: "+arg,"user");const d=await api("/api/action/open-app",{method:"POST",body:JSON.stringify({app:arg})});addMessage(d.message||"App launch request completed.");return true}
+ if(cmd==="/pcapproved"){if(!arg)throw Error("Usage: /pcapproved visual studio code");if(!confirm("Open this approved tool on your Windows PC?\\n"+arg))return true;const q=await api("/api/desktop/open-app",{method:"POST",body:JSON.stringify({app:arg})});addMessage(await waitDesktopCommand(q.command_id));return true}
  if(cmd==="/pcopen"){if(!arg)throw Error("Usage: /pcopen notepad.exe");if(!confirm("Allow ULTRON to open "+arg+" on your paired Windows laptop?"))return true;addMessage("Requesting Windows app launch: "+arg,"user");const d=await api("/api/companion/commands",{method:"POST",body:JSON.stringify({action:"open_app",app:arg})});addMessage("Windows command queued. Waiting for your companion…");await waitForCompanionCommand(d.command_id);return true}
  if(cmd==="/pcvscode"){if(!confirm("Open Visual Studio Code with the authorized folder E:\\downloads\\test?"))return true;addMessage("Requesting VS Code on Windows: E:\\downloads\\test","user");const d=await api("/api/companion/commands",{method:"POST",body:JSON.stringify({action:"open_vscode"})});addMessage("VS Code command queued. Waiting for your companion…");await waitForCompanionCommand(d.command_id);return true}
  if(cmd==="/pcurl"){if(!arg)throw Error("Usage: /pcurl https://example.com");if(!confirm("Open this website on your paired Windows laptop?\\n"+arg))return true;addMessage("Requesting website open on Windows: "+arg,"user");const d=await api("/api/companion/commands",{method:"POST",body:JSON.stringify({action:"open_url",url:arg})});addMessage("Windows command queued. Waiting for your companion…");await waitForCompanionCommand(d.command_id);return true}
  if(cmd==="/files"){const d=await api("/api/files");addMessage("Workspace files:\n"+JSON.stringify(d.items,null,2));return true}
+ if(cmd==="/growth"){const d=await api("/api/youtube/growth-playbook");addMessage("ULTRON YOUTUBE GROWTH LAB\n\nMonetization thresholds:\n"+JSON.stringify(d.monetization_thresholds,null,2)+"\n\n30-day experiment:\n"+(d.recommended_experiment.workflow||[]).map((x,i)=>(i+1)+". "+x).join("\n")+"\n\nPolicy guardrails:\n"+(d.policy_guardrails||[]).map(x=>"• "+x).join("\n")+"\n\nThis is evidence-based guidance, not a monetization guarantee.");return true}
  if(cmd==="/short"){const parts=arg.split("|").map(x=>x.trim());if(!parts[0]||!parts[1])throw Error("Usage: /short videos/source.mp4 | exports/short.mp4 | optional-captions.srt");const d=await api("/api/video/short",{method:"POST",body:JSON.stringify({input:parts[0],output:parts[1],captions:parts[2]||null})});addMessage("Video render result:\n"+JSON.stringify(d,null,2));return true}
  return false}
+
+async function askAboutScreen(){
+  const question=window.prompt("What should ULTRON look for on your shared screen?","Explain what is on my screen and help me with it.");
+  if(question===null)return;
+  if(!navigator.mediaDevices?.getDisplayMedia)throw new Error("Screen capture is not supported in this browser.");
+  const stream=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:1},audio:false});
+  try{
+    const track=stream.getVideoTracks()[0];
+    const image=new ImageCapture(track);
+    const bitmap=await image.grabFrame();
+    const canvas=document.createElement("canvas");
+    canvas.width=bitmap.width;canvas.height=bitmap.height;
+    canvas.getContext("2d").drawImage(bitmap,0,0);
+    const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",0.82));
+    if(!blob)throw new Error("Could not capture the selected screen.");
+    const file=new File([blob],"ultron-screen.jpg",{type:"image/jpeg"});
+    addMessage("Analyze the screen I selected.","user");
+    const form=new FormData();form.append("file",file);form.append("question",question);
+    const d=await api("/api/vision",{method:"POST",body:form});
+    addMessage(d.analysis);
+  }finally{stream.getTracks().forEach(track=>track.stop())}
+}
+$("screenQuick").onclick=async()=>{try{await askAboutScreen()}catch(e){addMessage("Screen analysis: "+e.message)}};
+
 async function analyzeImage(file){if(!file)throw Error("Choose an image first.");const form=new FormData();form.append("file",file);const d=await api("/api/vision",{method:"POST",body:form});addMessage("Image analysis:\n"+d.analysis);}
+
+async function waitDesktopCommand(id){
+  for(let i=0;i<30;i++){
+    await new Promise(resolve=>setTimeout(resolve,1500));
+    const d=await api("/api/desktop/command/"+encodeURIComponent(id));
+    if(d.status==="completed")return d.message||"Completed.";
+    if(d.status==="failed")throw new Error(d.message||"Windows companion action failed.");
+  }
+  throw new Error("Still waiting for Windows companion. Make sure it is running.");
+}
+$("desktopSetupBtn").onclick=()=>{$("desktopSetup").hidden=!$("desktopSetup").hidden};
+$("closeDesktopSetup").onclick=()=>{$("desktopSetup").hidden=true};
+$("scanTools").onclick=async()=>{
+  $("desktopSetupHint").textContent="Scanning your Windows PC…";
+  try{
+    const queued=await api("/api/desktop/scan",{method:"POST",body:JSON.stringify({})});
+    const raw=await waitDesktopCommand(queued.command_id);
+    const data=JSON.parse(raw);
+    $("detectedTools").textContent="Detected: "+(data.installed_tools||[]).join(", ")+(data.approved_tools?.length?" | Already approved: "+data.approved_tools.join(", "):"");
+    const choices=$("toolChoices");
+    choices.replaceChildren();
+    const previouslyApproved=new Set(data.approved_tools||[]);
+    for(const name of data.installed_tools||[]){
+      const label=document.createElement("label");label.className="tool-choice";
+      const checkbox=document.createElement("input");checkbox.type="checkbox";checkbox.value=name;
+      checkbox.checked=previouslyApproved.has(name);
+      const text=document.createElement("span");text.textContent=name;
+      label.append(checkbox,text);choices.append(label);
+    }
+    if(data.folders?.length)$("approvedFolders").value=data.folders.join("\n");
+    $("desktopSetupHint").textContent="Review the detected tools, choose what ULTRON may use, and save.";
+  }catch(e){$("desktopSetupHint").textContent=e.message}
+};
+$("saveDesktopAccess").onclick=async()=>{
+  const folders=$("approvedFolders").value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+  const tools=Array.from($("toolChoices").querySelectorAll("input:checked")).map(x=>x.value.toLowerCase());
+  $("desktopSetupHint").textContent="Sending permissions to your Windows companion…";
+  try{
+    const queued=await api("/api/desktop/access",{method:"POST",body:JSON.stringify({folders,tools})});
+    $("desktopSetupHint").textContent=await waitDesktopCommand(queued.command_id);
+  }catch(e){$("desktopSetupHint").textContent=e.message}
+};
+
+
+async function submitLocalDesktopAction(endpoint,payload,label){
+  const hint=$("localActionHint");
+  hint.textContent=label+" — sending request to your Windows companion…";
+  try{
+    const queued=await api(endpoint,{method:"POST",body:JSON.stringify(payload)});
+    const result=await waitDesktopCommand(queued.command_id);
+    hint.textContent=label+" result received.";
+    return result;
+  }catch(error){
+    hint.textContent=error.message;
+    throw error;
+  }
+}
+$("readLocalFile").onclick=async()=>{
+  const path=$("localFilePath").value.trim();
+  if(!path){$("localActionHint").textContent="Enter a full Windows file path.";return}
+  try{
+    const content=await submitLocalDesktopAction("/api/desktop/file/read",{path},"Read file");
+    $("localFileContent").value=content;
+    addMessage("Read approved local file: "+path);
+  }catch(error){addMessage("File read failed: "+error.message)}
+};
+$("saveLocalFile").onclick=async()=>{
+  const path=$("localFilePath").value.trim();
+  if(!path){$("localActionHint").textContent="Enter a full Windows file path.";return}
+  if(!confirm("Send this file content to your Windows companion? A second confirmation will appear on Windows before it writes."))return;
+  try{
+    const result=await submitLocalDesktopAction("/api/desktop/file/write",{path,content:$("localFileContent").value},"Save file");
+    addMessage(result);
+  }catch(error){addMessage("File save failed: "+error.message)}
+};
+$("runLocalCode").onclick=async()=>{
+  const path=$("localFilePath").value.trim(),language=$("runLanguage").value;
+  if(!path){$("localActionHint").textContent="Enter the code file path first.";return}
+  if(!confirm("Ask your Windows companion to run this "+language+" file? Windows will ask you again before execution."))return;
+  try{
+    const result=await submitLocalDesktopAction("/api/desktop/code/run",{path,language},"Run "+language);
+    addMessage("Code execution result:\n"+result);
+  }catch(error){addMessage("Code execution failed: "+error.message)}
+};
+
 async function send(){const input=$("message");const msg=input.value.trim();if(!msg)return;input.value="";try{if(await runCommand(msg))return}catch(e){addMessage("Action error: "+e.message);return}addMessage(msg,"user");const typing=addMessage("PROCESSING…");typing.classList.add("typing");try{const d=await api("/api/chat",{method:"POST",body:JSON.stringify({message:msg})});typing.textContent=d.reply;typing.classList.remove("typing");speak(d.reply)}catch(e){typing.textContent="Error: "+e.message;typing.classList.remove("typing")}}
 $("send").onclick=send;$("message").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send()} });
 document.querySelectorAll(".quick[data-command]").forEach(b=>b.onclick=()=>{$("message").value=b.dataset.command;$ ("message").focus()});
@@ -195,3 +329,128 @@ $("listen").onclick=()=>{if(!ttsSpeaking)startVoiceCommand()};
 const originalSend=send;
 send=async function(){const value=$("message").value.trim();if(/^(?:please\s+)?stop[\s,.-]*ultron[.! ]*$/i.test(value)||/^(?:please\s+)?ultron[\s,.-]*(?:stop|go to sleep|sleep|stand by|standby)[.! ]*$/i.test(value)){ $("message").value="";addMessage(value,"user");stopUltron();return;}return originalSend()};
 (async()=>{if(token()){try{await api("/api/status");setStatus("LISTENING FOR WAKE WORD")}catch(e){setStatus("TOKEN REQUIRED")}}else{setStatus("TOKEN REQUIRED");$("settingsPanel").hidden=false}beginWakeListening()})();
+
+
+// VoiceOS-style in-console dictation and selection-aware voice editing.
+let dictationRecognition = null;
+function startDictation(editSelection = false) {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { addMessage("Voice dictation is unavailable in this browser. Use Microsoft Edge or Chrome."); return; }
+  if (dictationRecognition) { try { dictationRecognition.stop(); } catch (_) {} dictationRecognition = null; }
+  const input = $("message");
+  const start = input.selectionStart ?? input.value.length;
+  const end = input.selectionEnd ?? input.value.length;
+  const selected = input.value.slice(start, end);
+  if (editSelection && !selected.trim()) {
+    addMessage("Select text in the ULTRON message box first, then choose VOICE EDIT.");
+    input.focus();
+    return;
+  }
+  const recognition = new SR();
+  dictationRecognition = recognition;
+  recognition.lang = "en-IN";
+  recognition.continuous = false;
+  recognition.interimResults = false;
+  $("dictateBtn").textContent = "LISTENING…";
+  recognition.onresult = async event => {
+    const spoken = event.results?.[0]?.[0]?.transcript?.trim();
+    if (!spoken) return;
+    if (!editSelection) {
+      input.setRangeText(spoken + " ", start, end, "end");
+      input.focus();
+      return;
+    }
+    $("voiceEditBtn").textContent = "EDITING…";
+    try {
+      const prompt = "Rewrite only the selected text below according to this spoken editing instruction. Return only the revised text, with no explanation.\n\nSelected text:\n" + selected + "\n\nInstruction:\n" + spoken;
+      const result = await api("/api/chat", {method:"POST", body:JSON.stringify({message:prompt})});
+      input.setRangeText(result.reply || selected, start, end, "select");
+      input.focus();
+      addMessage("Voice edit applied to the selected text. Review it before sending.");
+    } catch (error) {
+      addMessage("Voice edit failed: " + error.message);
+    } finally {
+      $("voiceEditBtn").textContent = "VOICE EDIT";
+    }
+  };
+  recognition.onerror = event => addMessage("Dictation error: " + (event.error || "microphone unavailable"));
+  recognition.onend = () => {
+    if (dictationRecognition === recognition) dictationRecognition = null;
+    $("dictateBtn").textContent = "DICTATE";
+  };
+  try { recognition.start(); } catch (error) { addMessage("Could not start dictation: " + error.message); }
+}
+$("dictateBtn").addEventListener("click", () => startDictation(false));
+$("voiceEditBtn").addEventListener("click", () => startDictation(true));
+
+// Periodic authenticated health check; only the explicitly safe workspace
+// recovery is requested. Source-code changes and package installs are never automatic.
+async function runSelfHealingCheck() {
+  if (!token() || document.hidden) return;
+  try {
+    const report = await api("/api/health/self-healing?repair=true", {method:"GET"});
+    if (report.repairs?.length) addMessage("ULTRON self-healing: " + report.repairs.join(" "));
+    if (report.status !== "healthy") {
+      const issues = Object.entries(report.checks || {}).filter(([, value]) => !value.ok).map(([key, value]) => key + ": " + value.detail);
+      if (issues.length) setStatus("SYSTEM DEGRADED — CHECK REQUIRED");
+    }
+  } catch (_) { /* health polling must never interrupt normal use */ }
+}
+setTimeout(runSelfHealingCheck, 5000);
+setInterval(runSelfHealingCheck, 60000);
+
+
+// Instagram Creator Manager UI. All actions use the authenticated ULTRON API.
+(function initInstagramManager(){
+  const byId = id => document.getElementById(id);
+  const panel = byId("instagramPanel");
+  const quick = byId("instagramQuick");
+  if (!panel || !quick) return;
+  quick.addEventListener("click", () => { panel.hidden = !panel.hidden; });
+  byId("instagramClose")?.addEventListener("click", () => { panel.hidden = true; });
+  const status = byId("instagramStatusText");
+  const publishStatus = byId("instagramPublishText");
+  const setText = (node, value) => { if (node) node.textContent = value; };
+  byId("instagramStatus")?.addEventListener("click", async () => {
+    setText(status, "Checking saved Instagram credential…");
+    try {
+      const data = await api("/api/instagram/status");
+      setText(status, data.connected
+        ? "Credential configured (" + (data.credential_source || "encrypted database") + "). Account verification is still required."
+        : "Instagram is not connected.");
+    } catch (error) { setText(status, "Connection check failed: " + error.message); }
+  });
+  byId("instagramVerify")?.addEventListener("click", async () => {
+    setText(status, "Verifying account with Meta…");
+    try {
+      const data = await api("/api/instagram/verify");
+      setText(status, data.verified
+        ? "Verified @" + data.username + " · account " + data.account_id + ". " + data.note
+        : "Meta did not verify the account.");
+    } catch (error) { setText(status, "Verification failed: " + error.message); }
+  });
+  byId("instagramInsights")?.addEventListener("click", async () => {
+    setText(status, "Loading weekly Instagram insights…");
+    try {
+      const data = await api("/api/instagram/insights?period=week");
+      setText(status, "Weekly insights: " + JSON.stringify(data));
+    } catch (error) { setText(status, "Insights unavailable: " + error.message); }
+  });
+  byId("instagramPublish")?.addEventListener("click", async () => {
+    const videoUrl = byId("instagramVideoUrl")?.value.trim();
+    const caption = byId("instagramCaption")?.value || "";
+    if (!videoUrl) { setText(publishStatus, "Enter a publicly accessible MP4 URL first."); return; }
+    let parsed;
+    try { parsed = new URL(videoUrl); } catch (_) { setText(publishStatus, "Enter a valid HTTPS video URL."); return; }
+    if (parsed.protocol !== "https:") { setText(publishStatus, "Only HTTPS video URLs are accepted."); return; }
+    const approved = window.confirm("Publish this Reel to Instagram now? This will make it public according to your account settings.");
+    if (!approved) { setText(publishStatus, "Publishing cancelled. Nothing was posted."); return; }
+    setText(publishStatus, "Sending Reel to Meta. Keep this page open while processing…");
+    try {
+      const data = await api("/api/instagram/publish/reel", {method:"POST", body:JSON.stringify({video_url:videoUrl, caption, share_to_feed:true, confirm:true})});
+      setText(publishStatus, data.published
+        ? "Instagram confirmed publication. Media ID: " + data.media_id
+        : "Meta did not confirm publication.");
+    } catch (error) { setText(publishStatus, "Publishing failed: " + error.message); }
+  });
+})();

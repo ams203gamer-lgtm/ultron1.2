@@ -1,5 +1,6 @@
 # Installs the ULTRON system-wide voice modes on the existing Windows companion.
 $ErrorActionPreference = "Stop"
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $target = "E:\ULTRON-Companion"
 $base = "https://raw.githubusercontent.com/ams203gamer-lgtm/ultron1.2/main/companion"
 $required = @("server.txt", "token.dpapi")
@@ -45,6 +46,6 @@ Write-Host "ULTRON Voice Modes installed."
 Write-Host "Ctrl + Space       = start/stop Dictation"
 Write-Host "Ctrl + Shift + E   = start/stop Voice Edit (select text first)"
 Write-Host "Ctrl + Alt + Space = start/stop Agent Mode"
-Write-Host "Audio is uploaded to your ULTRON server for Groq transcription only while recording."
+Write-Host "Voice audio is transcribed locally on this PC. The first use downloads the small Whisper model to E:\ULTRON-Companion\models."
 Write-Host "Starting ULTRON Voice Companion ..."
 Start-Process -FilePath $shortcut.TargetPath -ArgumentList $shortcut.Arguments -WorkingDirectory $target -WindowStyle Hidden

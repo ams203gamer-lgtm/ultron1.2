@@ -25,6 +25,7 @@ import requests
 import sounddevice as sd
 import winsound
 from faster_whisper import WhisperModel
+from ultron_scan import describe_cursor_target, scan_cursor
 
 
 SERVER = os.environ.get("ULTRON_SERVER", "").rstrip("/")
@@ -360,6 +361,16 @@ class VoiceCompanion:
 
     def run_agent(self, transcript: str) -> None:
         normalized = transcript.strip()
+        scan_match = re.fullmatch(r"(?:please\\s+)?(?:ultron[,\\s]+)?scan(?:\\s+(?:the\\s+)?(?:screen|cursor|this))?[.! ]*", normalized, flags=re.IGNORECASE)
+        if scan_match:
+            try:
+                target = scan_cursor()
+                self.speak(describe_cursor_target(target))
+                logger.info("Cursor scan completed at (%s, %s): %s", target.x, target.y, target.name)
+            except Exception as exc:
+                logger.exception("Cursor scan failed.")
+                self.speak("Sir, I couldn't identify the item under your cursor. " + str(exc)[:700])
+            return
         app_match = re.match(
             r"^(?:please\s+)?(?:open|launch|start)\s+(?:the\s+)?(notepad|calculator|calc|file explorer|explorer)(?:\s+on\s+my\s+(?:windows\s+)?(?:laptop|pc|computer))?[.! ]*$",
             normalized,

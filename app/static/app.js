@@ -64,7 +64,28 @@ async function waitForCompanionCommand(id){
   }
   addMessage("The command is still waiting. Check that your Windows companion is running.");
 }
+async function runNaturalPcCommand(text){
+ const match=text.match(/^(?:please\s+)?(?:open|launch|start)\s+(?:the\s+)?(notepad|calculator|calc|file explorer|explorer)(?:\s+on\s+my\s+(?:windows\s+)?(?:laptop|pc|computer))?[.! ]*$/i);
+ if(!match)return false;
+ const requested=match[1].toLowerCase();
+ const app=requested==="calculator"||requested==="calc"?"calc.exe":requested==="file explorer"||requested==="explorer"?"explorer.exe":"notepad.exe";
+ const label=app==="notepad.exe"?"Notepad":app==="calc.exe"?"Calculator":"File Explorer";
+ addMessage(text,"user");
+ if(!window.confirm("Allow ULTRON to open "+label+" on your paired Windows laptop?")){
+  addMessage("Cancelled. No Windows command was sent.");
+  return true;
+ }
+ try{
+  const queued=await api("/api/companion/commands",{method:"POST",body:JSON.stringify({action:"open_app",app})});
+  addMessage(label+" launch request queued. Waiting for your Windows companion…");
+  await waitForCompanionCommand(queued.command_id);
+ }catch(error){
+  addMessage("Could not send the Windows command: "+error.message);
+ }
+ return true;
+}
 async function runCommand(raw){const first=raw.trim();
+ if(await runNaturalPcCommand(first))return true;
  if(/^(?:please\s+)?(?:open|go to|launch|visit)\s+(?:www\.)?youtube(?:\.com)?(?:\/.*)?[.! ]*$/i.test(first)){
   addMessage(first,"user");
   showOpenWebsiteButton("https://www.youtube.com/","YouTube");
